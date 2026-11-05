@@ -36,6 +36,16 @@ def sel_1e(self: Categorizer, events: ak.Array, **kwargs) -> ak.Array:
     return events, mask
 
 
+@categorizer(uses={"pt_regime"})
+def sel_pt_high(self: Categorizer, events: ak.Array, **kwargs) -> ak.Array:
+    """
+    Select only events with a high-pt lepton (pt_regime 2), the only ones the lepton-jet 2D cut is
+    applied to. Needed to compare MC QCD with data failing the cut.
+    """
+    mask = (events["pt_regime"] == 2)
+    return events, mask
+
+
 @categorizer(uses={"cutflow.n_toptag_delta_r_lepton"})
 def sel_0t(self: Categorizer, events: ak.Array, **kwargs) -> ak.Array:
     """Select only events with zero top-tagged fat jets."""

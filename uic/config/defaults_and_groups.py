@@ -72,6 +72,10 @@ def set_process_groups(
         "sig": [
             "zprime_tt_m500_w50",
         ],
+        # data failing the lepton-jet 2D cut, QCD template (not part of bkg/default on purpose)
+        "data_fail_lepton_jet_2d": [
+            "data_fail_lepton_jet_2d",
+        ],
     })
 
     base_processes.default = base_processes.bkg + base_processes.sig
@@ -110,6 +114,7 @@ def set_dataset_groups(
         "dy": ["dy_*"],
         "w_lnu": ["w_lnu_*"],
         "qcd": ["qcd_*"],
+        "data_fail_lepton_jet_2d": ["data_fail_lepton_jet_2d_*"],
         "vv": ["ww_*", "wz_*", "zz_*"],
         "zprime_tt": ["zprime_tt_*"],
         "hpseudo_tt": ["hpseudo_tt_*"],
