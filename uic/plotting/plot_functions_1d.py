@@ -12,7 +12,7 @@ from collections import OrderedDict
 
 from columnflow.util import maybe_import
 from columnflow.hist_util import sum_hists
-from columnflow.plotting.plot_util import remove_residual_axis
+from columnflow.plotting.plot_util import remove_residual_axis, apply_variable_settings
 
 np = maybe_import("numpy")
 hist = maybe_import("hist")
@@ -93,6 +93,7 @@ def plot_root_style(
     color: str = "red",
     stats: bool = True,
     ymax_scale: float = 1.6,
+    variable_settings: dict | None = None,
     **kwargs,
 ):
     """
@@ -111,8 +112,17 @@ def plot_root_style(
     - `color`: line color (default: red)
     - `stats`: draw the statistics box (default: True)
     - `ymax_scale`: upper y limit as a multiple of the highest bin (default: 1.6)
+
+    ``--variable-settings`` is applied as in columnflow's plot functions, e.g. to show only
+    0-150 GeV: ``--variable-settings "mlb,slice=0j;150j"`` (``j`` = axis value, not bin index).
+    Content of the cut-off bins goes to the underflow/overflow, as in ROOT. Do not use the
+    ``overflow``/``underflow`` settings here: they fold the flow into the outer bins, so the stat
+    box would no longer show it.
     """
     variable_inst = variable_insts[0]
+
+    # rebin / slice etc. from --variable-settings
+    hists, _ = apply_variable_settings(hists, variable_insts, variable_settings)
 
     # nominal shift only
     if len(shift_insts) == 1:
