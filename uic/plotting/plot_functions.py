@@ -142,6 +142,8 @@ def plot_spin_density_matrix(
     style_config: dict | None = None,
     kappa_lep: float = 1.0,
     kappa_bjet: float = 1.0,
+    var_prefix: str = "",
+    had_obj: str = "bjet",
     cms_label: str = "wip",
     skip_legend: bool = False,
     **kwargs,
@@ -181,6 +183,20 @@ def plot_spin_density_matrix(
 
     i.e. this plot function is meant to be used with ``cf.PlotVariables1D --multi-variable``
     and a ``--variables`` list containing all 30 of the above.
+
+    Additional ``--general-settings``:
+
+      * ``kappa_lep``/``kappa_bjet``: spin-analyzing powers of the lepton (1.0) and of the
+        hadronic-side analyzer. For the b quark/b jet this is about -0.39 (NLO); for the
+        down-type quark (``had_obj=dquark``) about +0.97 (NLO). The default of 1.0 is only
+        a placeholder.
+      * ``var_prefix``: prefix of the variable names, e.g. ``gen_`` to use the parton-level
+        ``gen_{top,atop}_*`` observables instead of the reco-level ones.
+      * ``had_obj``: name of the hadronic-side analyzer in the variable names (``bjet`` or,
+        gen-level only, ``dquark``).
+
+    The antitop-side observables are expected to be projected onto (-k, -n, -r), following
+    arXiv:1508.05271, so that the result can be compared directly with that paper.
     """
     import matplotlib.pyplot as plt
     import mplhep
@@ -210,8 +226,8 @@ def plot_spin_density_matrix(
     polarizations = {}
     for role in ("top", "atop"):
         for component in ("k", "n", "r"):
-            mom_lep = moments_for(f"{role}_lepton_{component}")
-            mom_bjet = moments_for(f"{role}_bjet_{component}")
+            mom_lep = moments_for(f"{var_prefix}{role}_lepton_{component}")
+            mom_bjet = moments_for(f"{var_prefix}{role}_{had_obj}_{component}")
             polarizations[(role, component)] = _combine(mom_lep, kappa_lep, mom_bjet, kappa_bjet, scale=3.0)
 
     # -- spin correlation matrix C
@@ -220,8 +236,8 @@ def plot_spin_density_matrix(
     correlations = {}
     for i in ("k", "n", "r"):
         for j in ("k", "n", "r"):
-            mom_plus = moments_for(f"top_lepton_{i}-atop_bjet_{j}")
-            mom_minus = moments_for(f"top_bjet_{i}-atop_lepton_{j}")
+            mom_plus = moments_for(f"{var_prefix}top_lepton_{i}-{var_prefix}atop_{had_obj}_{j}")
+            mom_minus = moments_for(f"{var_prefix}top_{had_obj}_{i}-{var_prefix}atop_lepton_{j}")
             correlations[(i, j)] = _combine(mom_plus, kappa_prod, mom_minus, kappa_prod, scale=-9.0)
 
     def c_plus_minus(i, j, sign):
@@ -264,7 +280,7 @@ def plot_spin_density_matrix(
         color="black",
         markersize=6,
         capsize=3,
-        label="Data",
+        label="Data" if any(proc.is_data for var_hists in hists.values() for proc in var_hists) else "Simulation",
     )
     ax.axvline(0.0, color="gray", linewidth=0.8, linestyle="--", zorder=0)
 

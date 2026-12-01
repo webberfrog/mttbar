@@ -12,6 +12,10 @@ import order as od
 
 from mtt.util import print_log_msg
 
+# Implementing new eras - Alex
+import law
+logger = law.logger.get_logger(__name__)
+
 
 def data_datasets(
         config: od.Config,
@@ -55,9 +59,11 @@ def data_datasets(
 
         ds.add_tag("is_data")
 
-        # if config.campaign.x.run == 3:
-        #     if dataset.endswith("c") or dataset.endswith("d"):
-        #         ds.x.jec_era = "RunCD"
+        # Implementing new eras - Alex
+        # 2022 C and D share one data JEC set (Summer22_22Sep2023_RunCD_V3_DATA); without this columnflow
+        # would build "RunC"/"RunD" from the dataset era, which does not exist in jet_jerc.json.gz
+        if config.x.cpn_tag == "2022preEE":
+            ds.x.jec_era = "RunCD"
 
         if ds.name.startswith("data_mu"):
             ds.add_tag("is_mu_data")
@@ -98,31 +104,32 @@ def dy_datasets(
             ],
         },
         3: {
+            # Implementing new eras - Alex
+            # LO jet-multiplicity binned DY (madgraph), available in all 2022/2023 v12 campaigns
+            # (HT-binned samples are incomplete in v12, e.g. missing in 2022preEE)
             "2022preEE": [
-                "dy_m4to50_ht40to70_madgraph",
-                "dy_m4to50_ht70to100_madgraph",
-                "dy_m4to50_ht100to400_madgraph",
-                "dy_m4to50_ht400to800_madgraph",
-                "dy_m4to50_ht800to1500_madgraph",
-                "dy_m4to50_ht1500to2500_madgraph",
-                "dy_m4to50_ht2500toinf_madgraph",
-                "dy_m50to120_ht40to70_madgraph",
-                "dy_m50to120_ht70to100_madgraph",
-                "dy_m50to120_ht100to400_madgraph",
-                "dy_m50to120_ht400to800_madgraph",
+                "dy_m50toinf_1j_madgraph",
+                "dy_m50toinf_2j_madgraph",
+                "dy_m50toinf_3j_madgraph",
+                "dy_m50toinf_4j_madgraph",
             ],
-            "2022postEE": [  # Same as preEE
-                "dy_m4to50_ht40to70_madgraph",   # FIXME AssertionError (lim. stat.)
-                "dy_m4to50_ht70to100_madgraph",
-                "dy_m4to50_ht100to400_madgraph",  # FIXME AssertionError (lim. stat.)
-                "dy_m4to50_ht400to800_madgraph",
-                "dy_m4to50_ht800to1500_madgraph",
-                "dy_m4to50_ht1500to2500_madgraph",
-                "dy_m4to50_ht2500toinf_madgraph",
-                "dy_m50to120_ht40to70_madgraph",
-                "dy_m50to120_ht70to100_madgraph",
-                "dy_m50to120_ht100to400_madgraph",
-                "dy_m50to120_ht400to800_madgraph",
+            "2022postEE": [
+                "dy_m50toinf_1j_madgraph",
+                "dy_m50toinf_2j_madgraph",
+                "dy_m50toinf_3j_madgraph",
+                "dy_m50toinf_4j_madgraph",
+            ],
+            "2023preBPix": [
+                "dy_m50toinf_1j_madgraph",
+                "dy_m50toinf_2j_madgraph",
+                "dy_m50toinf_3j_madgraph",
+                "dy_m50toinf_4j_madgraph",
+            ],
+            "2023postBPix": [
+                "dy_m50toinf_1j_madgraph",
+                "dy_m50toinf_2j_madgraph",
+                "dy_m50toinf_3j_madgraph",
+                "dy_m50toinf_4j_madgraph",
             ],
             "2024": [
                 # no HT-binned samples available yet, but in production chain -> to be checked!
@@ -176,21 +183,20 @@ def w_lnu_datasets(
             ],
         },
         3: {
+            # Implementing new eras - Alex
+            # no LO / HT-binned W+jets in the v12 campaigns: only the inclusive NLO sample is available
+            # (the 2023 jet-binned NLO samples are commented out in cmsdb since their processes are missing)
             "2022preEE": [
-                "w_lnu_mlnu0to120_ht40to100_madgraph",
-                "w_lnu_mlnu0to120_ht100to400_madgraph",
-                "w_lnu_mlnu0to120_ht400to800_madgraph",
-                "w_lnu_mlnu0to120_ht800to1500_madgraph",
-                "w_lnu_mlnu0to120_ht1500to2500_madgraph",
-                "w_lnu_mlnu0to120_ht2500toinf_madgraph",
+                "w_lnu_amcatnlo",
             ],
-            "2022postEE": [  # Same as preEE
-                "w_lnu_mlnu0to120_ht40to100_madgraph",
-                "w_lnu_mlnu0to120_ht100to400_madgraph",
-                "w_lnu_mlnu0to120_ht400to800_madgraph",
-                "w_lnu_mlnu0to120_ht800to1500_madgraph",
-                "w_lnu_mlnu0to120_ht1500to2500_madgraph",
-                "w_lnu_mlnu0to120_ht2500toinf_madgraph",
+            "2022postEE": [
+                "w_lnu_amcatnlo",
+            ],
+            "2023preBPix": [
+                "w_lnu_amcatnlo",
+            ],
+            "2023postBPix": [
+                "w_lnu_amcatnlo",
             ],
             "2024": [
                 # no HT-binned samples available yet, but in production chain -> to be checked!
@@ -521,29 +527,106 @@ def qcd_datasets(
             ],
         },
         3: {
+            # Implementing new eras - Alex
+            # no HT-binned madgraph QCD in the v12 campaigns -> use muon-/EM-/bcToE-enriched pythia samples
+            # FIXME: mu- and EM-enriched samples overlap in phase space; they should be assigned to the
+            # muon / electron channel respectively (tags is_qcd_mu / is_qcd_em are set below for this)
             "2022preEE": [
-                "qcd_ht70to100_madgraph",  # FIXME AssertionError (med. stat.)
-                # "qcd_ht100to200_madgraph",  # FIXME no xs for 13.6 in https://xsdb-temp.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DQCD-4Jets_HT-100to200_TuneCP5_13p6TeV_madgraphMLM-pythia8  # noqa
-                "qcd_ht200to400_madgraph",  # FIXME AssertionError (lim. stat.)
-                "qcd_ht400to600_madgraph",
-                "qcd_ht600to800_madgraph",  # FIXME AssertionError (lim. stat.)
-                "qcd_ht800to1000_madgraph",
-                "qcd_ht1000to1200_madgraph",
-                "qcd_ht1200to1500_madgraph",
-                "qcd_ht1500to2000_madgraph",
-                "qcd_ht2000toinf_madgraph",
+                "qcd_mu_pt15to20_pythia",
+                "qcd_mu_pt20to30_pythia",
+                "qcd_mu_pt30to50_pythia",
+                "qcd_mu_pt50to80_pythia",
+                "qcd_mu_pt80to120_pythia",
+                "qcd_mu_pt120to170_pythia",
+                "qcd_mu_pt170to300_pythia",
+                "qcd_mu_pt300to470_pythia",
+                "qcd_mu_pt470to600_pythia",
+                "qcd_mu_pt600to800_pythia",
+                "qcd_mu_pt800to1000_pythia",
+                "qcd_mu_pt1000toinf_pythia",
+                "qcd_em_pt10to30_pythia",
+                "qcd_em_pt30to50_pythia",
+                "qcd_em_pt50to80_pythia",
+                "qcd_em_pt80to120_pythia",
+                "qcd_em_pt120to170_pythia",
+                "qcd_em_pt170to300_pythia",
+                "qcd_em_pt300toinf_pythia",
             ],
-            "2022postEE": [  # Same as preEE
-                "qcd_ht70to100_madgraph",  # FIXME AssertionError (lim. stat.)
-                # "qcd_ht100to200_madgraph",  # FIXME no xs for 13.6 in https://xsdb-temp.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DQCD-4Jets_HT-100to200_TuneCP5_13p6TeV_madgraphMLM-pythia8  # noqa
-                "qcd_ht200to400_madgraph",  # FIXME AssertionError (lim. stat.)
-                "qcd_ht400to600_madgraph",
-                "qcd_ht600to800_madgraph",  # FIXME AssertionError (lim. stat.)
-                "qcd_ht800to1000_madgraph",
-                "qcd_ht1000to1200_madgraph",
-                "qcd_ht1200to1500_madgraph",
-                "qcd_ht1500to2000_madgraph",
-                "qcd_ht2000toinf_madgraph",
+            "2022postEE": [
+                "qcd_mu_pt15to20_pythia",
+                "qcd_mu_pt20to30_pythia",
+                "qcd_mu_pt30to50_pythia",
+                "qcd_mu_pt50to80_pythia",
+                "qcd_mu_pt80to120_pythia",
+                "qcd_mu_pt120to170_pythia",
+                "qcd_mu_pt170to300_pythia",
+                "qcd_mu_pt300to470_pythia",
+                "qcd_mu_pt470to600_pythia",
+                "qcd_mu_pt600to800_pythia",
+                "qcd_mu_pt800to1000_pythia",
+                "qcd_mu_pt1000toinf_pythia",
+                "qcd_em_pt10to30_pythia",
+                "qcd_em_pt30to50_pythia",
+                "qcd_em_pt50to80_pythia",
+                "qcd_em_pt80to120_pythia",
+                "qcd_em_pt120to170_pythia",
+                "qcd_em_pt170to300_pythia",
+                "qcd_em_pt300toinf_pythia",
+            ],
+            "2023preBPix": [
+                "qcd_mu_pt15to20_pythia",
+                "qcd_mu_pt20to30_pythia",
+                "qcd_mu_pt30to50_pythia",
+                "qcd_mu_pt50to80_pythia",
+                "qcd_mu_pt80to120_pythia",
+                "qcd_mu_pt120to170_pythia",
+                "qcd_mu_pt170to300_pythia",
+                "qcd_mu_pt300to470_pythia",
+                "qcd_mu_pt470to600_pythia",
+                "qcd_mu_pt600to800_pythia",
+                "qcd_mu_pt800to1000_pythia",
+                "qcd_mu_pt1000toinf_pythia",
+                "qcd_em_pt10to30_pythia",
+                "qcd_em_pt30to50_pythia",
+                "qcd_em_pt50to80_pythia",
+                "qcd_em_pt80to120_pythia",
+                "qcd_em_pt120to170_pythia",
+                "qcd_em_pt170to300_pythia",
+                "qcd_em_pt300toinf_pythia",
+                "qcd_bctoe_pt15to20_pythia",
+                "qcd_bctoe_pt20to30_pythia",
+                "qcd_bctoe_pt30to80_pythia",
+                "qcd_bctoe_pt80to170_pythia",
+                "qcd_bctoe_pt170to250_pythia",
+                "qcd_bctoe_pt250toinf_pythia",
+            ],
+            "2023postBPix": [
+                "qcd_mu_pt15to20_pythia",
+                "qcd_mu_pt20to30_pythia",
+                "qcd_mu_pt30to50_pythia",
+                "qcd_mu_pt50to80_pythia",
+                "qcd_mu_pt80to120_pythia",
+                "qcd_mu_pt120to170_pythia",
+                "qcd_mu_pt170to300_pythia",
+                "qcd_mu_pt300to470_pythia",
+                "qcd_mu_pt470to600_pythia",
+                "qcd_mu_pt600to800_pythia",
+                "qcd_mu_pt800to1000_pythia",
+                "qcd_mu_pt1000toinf_pythia",
+                "qcd_em_pt10to30_pythia",
+                "qcd_em_pt20to30_pythia",
+                "qcd_em_pt30to50_pythia",
+                "qcd_em_pt50to80_pythia",
+                "qcd_em_pt80to120_pythia",
+                "qcd_em_pt120to170_pythia",
+                "qcd_em_pt170to300_pythia",
+                "qcd_em_pt300toinf_pythia",
+                "qcd_bctoe_pt15to20_pythia",
+                "qcd_bctoe_pt20to30_pythia",
+                "qcd_bctoe_pt30to80_pythia",
+                "qcd_bctoe_pt80to170_pythia",
+                "qcd_bctoe_pt170to250_pythia",
+                "qcd_bctoe_pt250toinf_pythia",
             ],
             "2024": [
                 # "qcd_ht40to70_madgraph",  # FIXME empty after selection (lim. config)
@@ -565,9 +648,34 @@ def qcd_datasets(
     except KeyError:
         raise ValueError(f"QCD - Unsupported run/tag combination: run={run}, tag={tag}")
 
+    # Implementing new eras - Alex
+    # skip QCD datasets whose processes have no cross section at the campaign energy in cmsdb (several
+    # enriched pythia bins in Run 3 v12, all EM/bcToE-enriched ones), since normalization would fail;
+    # add the values to MISSING_XSECS_13P6 in uic_config.py to re-enable them
+    from uic.config.run3.uic_config import MISSING_XSECS_13P6
+    ecm = config.campaign.ecm
+    skipped = []
+    for dataset in list(dataset_list):
+        dataset_inst = config.campaign.get_dataset(dataset)
+        if any(
+            proc.xsecs.get(ecm, None) is None and proc.name not in MISSING_XSECS_13P6
+            for proc in dataset_inst.processes
+        ):
+            skipped.append(dataset)
+    if skipped:
+        logger.warning(
+            f"config {config.name}: skipping QCD datasets without {ecm} TeV cross section: {', '.join(skipped)}",
+        )
+        dataset_list = [d for d in dataset_list if d not in skipped]
+
     for dataset in dataset_list:
         ds = config.add_dataset(config.campaign.get_dataset(dataset))
         ds.add_tag("is_qcd")
+        # Implementing new eras - Alex
+        if ds.name.startswith("qcd_mu_"):
+            ds.add_tag("is_qcd_mu")
+        elif ds.name.startswith(("qcd_em_", "qcd_bctoe_")):
+            ds.add_tag("is_qcd_em")
 
         if limit_dataset_files:
             for info in ds.info.values():

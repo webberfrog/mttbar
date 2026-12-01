@@ -35,7 +35,10 @@ def jet_selection(
     **kwargs,
 ) -> tuple[ak.Array, SelectionResult]:
     """Baseline jet selection for m(ttbar)."""
-    events = self[jet_id](events, **kwargs)
+    # Implementing new eras - Alex
+    # recompute the jet id only where the needed inputs exist (NanoAOD v15); for v12 the stored flag is used
+    if self.config_inst.x("recompute_jet_id", True):
+        events = self[jet_id](events, **kwargs)
     tight_jet_id = (events.Jet.jetId & 2 == 2)
     sel_params = self.config_inst.x.jet_selection.ak4
     jet = events[sel_params.column]
@@ -123,12 +126,16 @@ def jet_selection_init(self: Selector) -> None:
             f"{column}.eta",
             f"{column}.{params.btagger.column}",
         }
-    self.uses |= {
-        jet_id,
-    }
-    self.produces |= {
-        jet_id,
-    }
+    # Implementing new eras - Alex
+    if config_inst.x("recompute_jet_id", True):
+        self.uses |= {
+            jet_id,
+        }
+        self.produces |= {
+            jet_id,
+        }
+    else:
+        self.uses.add("Jet.jetId")
 
 
 @selector(
@@ -149,21 +156,30 @@ def top_tagged_jets(
     """
     sel_params = self.config_inst.x.jet_selection.ak8
     fatjet = events[sel_params.column]
-    events = self[fatjet_id](events, **kwargs)
+    # Implementing new eras - Alex
+    if self.config_inst.x("recompute_jet_id", True):
+        events = self[fatjet_id](events, **kwargs)
     tight_id = events.FatJet.jetId & 2 == 2
 
     # top-tagger working point
     wp_top_md = sel_params.toptagger.wp
 
-    if self.config_inst.x.year == 2024:
-        # for 2024, the toptagger column is a list of columns (one per GloPar category)
-        TopbWqq, TopbWq, QCD = sel_params.toptagger.column
+    # Implementing new eras - Alex
+    # branch on the configured tagger columns instead of the year (NanoAOD v12 vs v15)
+    toptag_columns = sel_params.toptagger.column
+    if isinstance(toptag_columns, str):
+        toptag_columns = [toptag_columns]
+    if len(toptag_columns) == 3:
+        # GlobalParT v3 (NanoAOD v15, 2024): list of columns (one per GloPar category)
+        TopbWqq, TopbWq, QCD = toptag_columns
         # score defined in https://twiki.cern.ch/twiki/bin/viewauth/CMS/GlobalParT
         top_tagging_score = (fatjet[TopbWqq] + fatjet[TopbWq]) / (fatjet[TopbWqq] + fatjet[TopbWq] + fatjet[QCD])
         toptag_mask = (top_tagging_score > wp_top_md)
+    elif len(toptag_columns) == 1:
+        # single score column (e.g. ParticleNet TvsQCD in NanoAOD v12, 2022/2023)
+        toptag_mask = (fatjet[toptag_columns[0]] > wp_top_md)
     else:
-        # single column for other years
-        toptag_mask = (fatjet[sel_params.toptagger.column] > wp_top_md)
+        raise ValueError(f"unsupported top tagger column configuration: {toptag_columns}")
 
     # fatjets > 200 GeV and |eta|<2.5
     fatjet_mask = (
@@ -242,12 +258,16 @@ def top_tagged_jets_init(self: Selector) -> None:
         self.uses |= {f"{column}.{params.toptagger.column}"} if isinstance(params.toptagger.column, str) else {
             f"{column}.{col}" for col in params.toptagger.column
         }
-    self.uses |= {
-        fatjet_id,
-    }
-    self.produces |= {
-        fatjet_id,
-    }
+    # Implementing new eras - Alex
+    if config_inst.x("recompute_jet_id", True):
+        self.uses |= {
+            fatjet_id,
+        }
+        self.produces |= {
+            fatjet_id,
+        }
+    else:
+        self.uses.add("FatJet.jetId")
 
 
 @selector(

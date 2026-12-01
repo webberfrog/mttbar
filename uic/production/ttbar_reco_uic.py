@@ -22,6 +22,7 @@ from mtt.production.util import (
 from mtt.production.lepton import choose_lepton
 from mtt.production.neutrino import neutrino_candidates
 from mtt.production.ttbar_gen import ttbar_gen
+from mtt.production.ttbar_gen_spin import gen_spin_observables
 from mtt.profiling_tools import Profiler
 
 ak = maybe_import("awkward")
@@ -52,7 +53,9 @@ def _rapidity(lv):
         "FatJetTopTagDeltaRLepton.phi", "FatJetTopTagDeltaRLepton.mass",
         "FatJetTopTagDeltaRLepton.msoftdrop", 
         "FatJetTopTagDeltaRLepton.subJetIdx1", "FatJetTopTagDeltaRLepton.subJetIdx2",
-        "SubJet.pt", "SubJet.eta", "SubJet.phi", "SubJet.mass", "SubJet.btagUParTAK4B",
+        # Implementing new eras - Alex
+        # (subjet b-tag column is added in the init from the config, NanoAOD-version dependent)
+        "SubJet.pt", "SubJet.eta", "SubJet.phi", "SubJet.mass",
         "Electron.charge", "Muon.charge",
     },
     produces={
@@ -694,7 +697,9 @@ def uic(
     subjet2 = ak.firsts(events.SubJet[ak.singletons(subjet_idx2)])
 
     subjets = ak.concatenate([ak.singletons(subjet1), ak.singletons(subjet2)], axis=1)
-    subjet_score_argmax = ak.argmax(subjets.btagUParTAK4B, axis=1, keepdims=True)
+    # Implementing new eras - Alex
+    subjet_btag_column = self.config_inst.x.jet_selection.ak8.subjet_btagger.column
+    subjet_score_argmax = ak.argmax(subjets[subjet_btag_column], axis=1, keepdims=True)
     hadronic_b_boosted = lv_mass(ak.firsts(subjets[subjet_score_argmax]))
 
     # combine both regimes per event, same pattern used to merge `comb_results`
@@ -766,18 +771,9 @@ def uic(
     # reusing the top_had/top_lep boosts already computed above
     top_ttrest = ak.to_packed(ak.where(lepton_is_negative, top_had_ttrest, top_lep_ttrest))
 
-    # proton beam direction: a fixed light-like four-vector along +z in the lab
-    # frame, boosted into the ttbar rest frame the same way as any decay product
-    beam_lab = lv_xyzt(ak.zip({
-        "x": ak.zeros_like(ttbar.pt),
-        "y": ak.zeros_like(ttbar.pt),
-        "z": ak.ones_like(ttbar.pt),
-        "t": ak.ones_like(ttbar.pt),
-    }))
-    beam_ttrest = beam_lab.boost(-ttbar.boostvec)
-
-    # orthonormal helicity basis (k, n, r) in the ttbar rest frame
-    nrk = lv_nrk(top_ttrest, beam_ttrest)
+    # orthonormal helicity basis (k, n, r) in the ttbar rest frame, with the fixed lab-frame
+    # beam axis (0, 0, 1) as reference direction (see `lv_nrk`)
+    nrk = lv_nrk(top_ttrest)
 
     # propagate the lepton and the hadronic b-jet from the lab frame into the
     # rest frame of their own parent top (lab -> ttbar rest frame -> parent-top
@@ -843,6 +839,11 @@ def uic(
     # of the following columns is therefore masked to EMPTY_FLOAT outside the event sub-sample
     # in which it is meaningful, so that a downstream expectation-value calculation can combine
     # the (disjoint) sub-samples with the correct spin-analyzing power for each.
+    #
+    # Axis convention (Bernreuther, Heisler & Si, arXiv:1508.05271): the top-side decay product
+    # is projected onto (k, n, r), the antitop-side one onto (-k, -n, -r). `lepton_*`/`bjet_*`
+    # above use the shared top-based basis (as needed for cos_phi), so the antitop-side values
+    # are sign-flipped here.
     for component, lep_val, bjet_val in (
         ("k", lepton_k, bjet_k),
         ("n", lepton_n, bjet_n),
@@ -858,11 +859,11 @@ def uic(
         )
         events = set_ak_column(
             events, f"TTbar.atop_lepton_{component}",
-            ak.fill_none(ak.where(lepton_is_negative, lep_val, EMPTY_FLOAT), EMPTY_FLOAT),
+            ak.fill_none(ak.where(lepton_is_negative, -lep_val, EMPTY_FLOAT), EMPTY_FLOAT),
         )
         events = set_ak_column(
             events, f"TTbar.atop_bjet_{component}",
-            ak.fill_none(ak.where(lepton_is_negative, EMPTY_FLOAT, bjet_val), EMPTY_FLOAT),
+            ak.fill_none(ak.where(lepton_is_negative, EMPTY_FLOAT, -bjet_val), EMPTY_FLOAT),
         )
     events = set_ak_column(events, "TTbar.top_had_energy", ak.fill_none(top_had_energy, EMPTY_FLOAT))
     events = set_ak_column(events, "TTbar.top_lep_energy", ak.fill_none(top_lep_energy, EMPTY_FLOAT))
@@ -960,6 +961,12 @@ def uic(
         events = set_ak_column_ef(events, "TTbar.gen_delta_y", gen_delta_y)
         events = set_ak_column_ef(events, "TTbar.gen_tanh_y", np.tanh(gen_delta_y))
 
+        # -- gen-level (parton-level) spin observables, as a truth reference for the reco-level
+        # `top_*`/`atop_*` columns above (shared with the standalone `gen_spin` producer, see
+        # `mtt.production.ttbar_gen_spin`)
+        for name, value in gen_spin_observables(events).items():
+            events = set_ak_column_ef(events, name, value)
+
         events = set_ak_column_ef(events, "GenTTbar.ttbar_mass", gen_ttbar_unmatched.mass)
         events = set_ak_column_ef(events, "GenTTbar.mass_diff", gen_ttbar_unmatched.mass - gen_ttbar_lv.mass)
 
@@ -980,6 +987,9 @@ def uic_init(self: Producer) -> None:
     if config_inst:
         btag_column = config_inst.x.jet_selection.ak4.btagger.column
         self.uses.add(f"Jet.{btag_column}")
+        # Implementing new eras - Alex
+        subjet_btag_column = config_inst.x.jet_selection.ak8.subjet_btagger.column
+        self.uses.add(f"SubJet.{subjet_btag_column}")
 
 
 @producer(

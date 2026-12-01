@@ -584,6 +584,24 @@ def add_variables(config: od.Config) -> None:
                     y_title="Events",
                 )
 
+    # gen-level (parton-level) counterparts, filled for gen-level semileptonic (e/mu) events only;
+    # the antitop-side ones are projected onto (-k, -n, -r) as in arXiv:1508.05271. `bjet` is the
+    # b quark of the hadronically decaying top, `dquark` the down-type quark from its W decay.
+    # MC only. See `mtt.production.ttbar_reco_uic.uic`.
+    for role, role_label in (("top", "t"), ("atop", r"\bar{t}")):
+        for obj, obj_label in (("lepton", r"\ell"), ("bjet", "b"), ("dquark", "d")):
+            for component in ("k", "n", "r"):
+                config.add_variable(
+                    name=f"gen_{role}_{obj}_{component}",
+                    expression=f"TTbar.gen_{role}_{obj}_{component}",
+                    binning=(40, -1.0, 1.0),
+                    x_title=(
+                        rf"gen $\hat{{{component}}} \cdot \hat{{p}}_{{{obj_label}}}$ "
+                        rf"({role_label} decays via {obj})"
+                    ),
+                    y_title="Events",
+                )
+
     # cutflow variables
 
     # Jet properties

@@ -44,6 +44,8 @@ ana_new.x.bash_sandboxes = [
     # "$MTT_BASE/sandboxes/venv_columnar_tf.sh",
     "$CF_BASE/sandboxes/venv_ml_tf.sh",
     "$MTT_BASE/sandboxes/venv_ml_plotting.sh",
+    # SPANet - Alex
+    "$MTT_BASE/sandboxes/venv_spanet.sh",
 ]
 
 # cmssw sandboxes that should be bundled for remote jobs in case they are needed
@@ -69,218 +71,93 @@ ana_new.x.hist_hooks = hist_hooks
 
 #
 # set up configs
-# ONLY 2024 CONFIGS WORKING FOR NOW
+# Implementing new eras - Alex
+# Run 3 configs: 2022 (pre/post EE) and 2023 (pre/post BPix) from NanoAOD v12, 2024 from NanoAOD v15
 #
 
-# from mtt.config.run3.config_mtt import add_config
 from uic.config.run3.uic_config import add_new_config
 
-# from cmsdb.campaigns.run3_2022_preEE_nano_v12 import campaign_run3_2022_preEE_nano_v12 as campaign_run3_2022_preEE_nano_v12  # noqa
-# from cmsdb.campaigns.run3_2022_postEE_nano_v12 import campaign_run3_2022_postEE_nano_v12 as campaign_run3_2022_postEE_nano_v12  # noqa
-# from cmsdb.campaigns.run3_2023_preBPix_nano_v12 import campaign_run3_2023_preBPix_nano_v12 as campaign_run3_2023_preBPix_nano_v12  # noqa
-# from cmsdb.campaigns.run3_2023_postBPix_nano_v12 import campaign_run3_2023_postBPix_nano_v12 as campaign_run3_2023_postBPix_nano_v12  # noqa
+# Implementing new eras - Alex
+from cmsdb.campaigns.run3_2022_preEE_nano_v12 import campaign_run3_2022_preEE_nano_v12 as campaign_run3_2022_preEE_nano_v12  # noqa
+from cmsdb.campaigns.run3_2022_postEE_nano_v12 import campaign_run3_2022_postEE_nano_v12 as campaign_run3_2022_postEE_nano_v12  # noqa
+from cmsdb.campaigns.run3_2023_preBPix_nano_v12 import campaign_run3_2023_preBPix_nano_v12 as campaign_run3_2023_preBPix_nano_v12  # noqa
+from cmsdb.campaigns.run3_2023_postBPix_nano_v12 import campaign_run3_2023_postBPix_nano_v12 as campaign_run3_2023_postBPix_nano_v12  # noqa
 from cmsdb.campaigns.run3_2024_nano_v15 import campaign_run3_2024_nano_v15 as campaign_run3_2024_nano_v15  # noqa
 
-# campaign_run3_2022_preEE_nano_v12.x.EE = "pre"
-# campaign_run3_2022_postEE_nano_v12.x.EE = "post"
-# campaign_run3_2023_preBPix_nano_v12.x.BPix = "pre"
-# campaign_run3_2023_postBPix_nano_v12.x.BPix = "post"
-
-# #
-# # 22preEE
-# # id: 3_22_x1 with x in
-# # (1/9: full stats, 2/8: limited stats, 3/7: medium limited stats)
-# # with old/new configs
-# #
-
-# # configs with full statistics
-# config_2022_preEE = add_config(
-#     ana,
-#     campaign_run3_2022_preEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_preEE_nano_v12",
-#     config_id=3_22_11,  # 3: Run3 22: year 1: full stat 1: pre EE
-# )
-# config_2022_preEE_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2022_preEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_preEE_nano_v12_new",
-#     config_id=3_22_91,  # 3: Run3 22: year 9: full stat, new config 1: pre EE
-# )
-
-# # configs with limited number of files
-# config_2022_preEE_limited = add_config(
-#     ana,
-#     campaign_run3_2022_preEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_preEE_nano_v12_limited",
-#     config_id=3_22_21,  # 3: Run3 22: year 2: limited stat 1: pre EE
-#     limit_dataset_files=2,
-# )
-
-# config_2022_preEE_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2022_preEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_preEE_nano_v12_limited_new",
-#     config_id=3_22_81,  # 3: Run3 22: year 8: limited stat, new config 1: pre EE
-#     limit_dataset_files=2,
-# )
-
-# # configs with medium limited number of files
-# config_2022_preEE_medium_limited = add_config(
-#     ana,
-#     campaign_run3_2022_preEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_preEE_nano_v12_medium_limited",
-#     config_id=3_22_31,  # 3: Run3 22: year 3: medium limited stat 1: pre EE
-#     limit_dataset_files=10,
-# )
-
-# config_2022_preEE_medium_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2022_preEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_preEE_nano_v12_medium_limited_new",
-#     config_id=3_22_71,  # 3: Run3 22: year 7: medium limited stat, new config 2: post EE
-#     limit_dataset_files=10,
-# )
-
-# #
-# # 22postEE
-# # id: 3_22_x2 with x in
-# # (1/9: full stats, 2/8: limited stats, 3/7: medium limited stats)
-# # with old/new configs
-# #
-
-# # configs with full statistics
-# config_2022_postEE = add_config(
-#     ana,
-#     campaign_run3_2022_postEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_postEE_nano_v12",
-#     config_id=3_22_12,  # 3: Run3 22: year 1: full stat 2: post EE
-# )
-# config_2022_postEE_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2022_postEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_postEE_nano_v12_new",
-#     config_id=3_22_92,  # 3: Run3 22: year 9: full stat, new config 2: post EE
-# )
-
-# # configs with limited number of files
-# config_2022_postEE_limited = add_config(
-#     ana,
-#     campaign_run3_2022_postEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_postEE_nano_v12_limited",
-#     config_id=3_22_22,  # 3: Run3 22: year 2: limited stat 2: post EE
-#     limit_dataset_files=2,
-# )
-# config_2022_postEE_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2022_postEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_postEE_nano_v12_limited_new",
-#     config_id=3_22_82,  # 3: Run3 22: year 2: limited stat, new config 2: post EE
-#     limit_dataset_files=2,
-# )
-
-# # configs with medium limited number of files
-# config_2022_postEE_medium_limited = add_config(
-#     ana,
-#     campaign_run3_2022_postEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_postEE_nano_v12_medium_limited",
-#     config_id=3_22_32,  # 3: Run3 22: year 3: medium limited stat 2: post EE
-#     limit_dataset_files=10,
-# )
-# config_2022_postEE_medium_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2022_postEE_nano_v12.copy(),
-#     config_name="run3_mtt_2022_postEE_nano_v12_medium_limited_new",
-#     config_id=3_22_72,  # 3: Run3 22: year 3: medium limited stat, new config 2: post EE
-#     limit_dataset_files=10,
-# )
-
-# #
-# # 23prePBix
-# # id: 3_23_x1 with x in
-# # (1/9: full stats, 2/8: limited stats, 3/7: medium limited stats)
-# # with old/new configs
-# #
-
-# # configs with full statistics
-# config_2023_preBPix_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2023_preBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_preBPix_nano_v12_new",
-#     config_id=3_23_91,  # 3: Run3 23: year 9: full stat, new config 1: pre BPix
-# )
-
-# config_2023_postBPix_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2023_postBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_postBPix_nano_v12_new",
-#     config_id=3_23_92,  # 3: Run3 23: year 9: full stat, new config 2: post BPix
-# )
-
-# # configs with limited number of files
-# config_2023_preBPix_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2023_preBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_preBPix_nano_v12_limited_new",
-#     config_id=3_23_81,  # 3: Run3 23: year 8: limited stat, new config 1: pre BPix
-#     limit_dataset_files=2,
-# )
-
-# config_2023_postBPix_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2023_postBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_postBPix_nano_v12_limited_new",
-#     config_id=3_23_82,  # 3: Run3 23: year 8: limited stat, new config 2: post BPix
-#     limit_dataset_files=2,
-# )
-
-# # configs with medium limited number of files
-# config_2023_preBPix_medium_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2023_preBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_preBPix_nano_v12_medium_limited_new",
-#     config_id=3_23_71,  # 3: Run3 23: year 7: medium limited stat, new config 1: pre BPix
-#     limit_dataset_files=10,
-# )
-
-# config_2023_postBPix_medium_limited_new = add_new_config(
-#     ana_new,
-#     campaign_run3_2023_postBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_postBPix_nano_v12_medium_limited_new",
-#     config_id=3_23_72,  # 3: Run3 23: year 7: medium limited stat, new config 2: post BPix
-#     limit_dataset_files=10,
-# )
-
-# config_2023_preBPix = add_config(
-#     ana,
-#     campaign_run3_2023_preBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_preBPix_nano_v12",
-#     config_id=3_23_11,  # 3: Run3 23: year 1: full stat 1: pre BPix
-# )
-
-# config_2023_postBPix = add_config(
-#     ana,
-#     campaign_run3_2023_postBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_postBPix_nano_v12",
-#     config_id=3_23_12,  # 3: Run3 23: year 1: full stat 2: post BPix
-# )
+# Implementing new eras - Alex
+campaign_run3_2022_preEE_nano_v12.x.EE = "pre"
+campaign_run3_2022_postEE_nano_v12.x.EE = "post"
+campaign_run3_2023_preBPix_nano_v12.x.BPix = "pre"
+campaign_run3_2023_postBPix_nano_v12.x.BPix = "post"
 
 
-# # configs with limited number of files
-# config_2023_preBPix_limited = add_config(
-#     ana,
-#     campaign_run3_2023_preBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_preBPix_nano_v12_limited",
-#     config_id=3_23_21,  # 3: Run3 23: year 2: limited stat 1: pre BPix
-#     limit_dataset_files=1,
-# )
+# Implementing new eras - Alex
+def _add_config_variants(campaign, era_name: str, yy: int, part: int) -> tuple:
+    """
+    Add the three standard config variants (full stats, limited, medium limited) for one era.
 
-# config_2023_postBPix_limited = add_config(
-#     ana,
-#     campaign_run3_2023_postBPix_nano_v12.copy(),
-#     config_name="run3_mtt_2023_postBPix_nano_v12_limited",
-#     config_id=3_23_22,  # 3: Run3 23: year 2: limited stat 2: post BPix
-#     limit_dataset_files=1,
-# )
+    Config ids follow the scheme 3_YY_xP:
+      3: Run 3, YY: two-digit year,
+      x: 1 = full stats, 2 = limited stats (2 files), 3 = medium limited stats (10 files),
+      P: 1 = pre (EE/BPix) or the only part of the year, 2 = post (EE/BPix)
+    """
+    base_name = f"run3_mtt_{era_name}_nano_v{campaign.x.version}"
+    full = add_new_config(
+        ana_new,
+        campaign.copy(),
+        config_name=f"{base_name}_new",
+        config_id=int(f"3{yy:02d}1{part}"),
+    )
+    limited = add_new_config(
+        ana_new,
+        campaign.copy(),
+        config_name=f"{base_name}_limited_new",
+        config_id=int(f"3{yy:02d}2{part}"),
+        limit_dataset_files=2,
+    )
+    medium_limited = add_new_config(
+        ana_new,
+        campaign.copy(),
+        config_name=f"{base_name}_medium_limited_new",
+        config_id=int(f"3{yy:02d}3{part}"),
+        limit_dataset_files=10,
+    )
+    return full, limited, medium_limited
+
+
+#
+# 22preEE (id: 3_22_x1) and 22postEE (id: 3_22_x2)
+# Implementing new eras - Alex
+#
+
+(
+    config_2022_preEE_new,
+    config_2022_preEE_limited_new,
+    config_2022_preEE_medium_limited_new,
+) = _add_config_variants(campaign_run3_2022_preEE_nano_v12, "2022_preEE", 22, 1)
+
+(
+    config_2022_postEE_new,
+    config_2022_postEE_limited_new,
+    config_2022_postEE_medium_limited_new,
+) = _add_config_variants(campaign_run3_2022_postEE_nano_v12, "2022_postEE", 22, 2)
+
+#
+# 23preBPix (id: 3_23_x1) and 23postBPix (id: 3_23_x2)
+# Implementing new eras - Alex
+#
+
+(
+    config_2023_preBPix_new,
+    config_2023_preBPix_limited_new,
+    config_2023_preBPix_medium_limited_new,
+) = _add_config_variants(campaign_run3_2023_preBPix_nano_v12, "2023_preBPix", 23, 1)
+
+(
+    config_2023_postBPix_new,
+    config_2023_postBPix_limited_new,
+    config_2023_postBPix_medium_limited_new,
+) = _add_config_variants(campaign_run3_2023_postBPix_nano_v12, "2023_postBPix", 23, 2)
 
 #
 # 24

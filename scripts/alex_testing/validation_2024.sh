@@ -17,7 +17,7 @@ args=(
     #--local-scheduler False --bugged right now for me
     #--shape-norm
     #--skip-ratio
-    #--remove-output 3,a,y
+    --remove-output 4,a,y
     #--selector-steps Jet,BJet
     #--per-plot steps BUGGED
     --cms-label wip

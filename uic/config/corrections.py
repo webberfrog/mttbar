@@ -50,11 +50,17 @@ def jerc_cfg(
 
     jet_type = "AK4PFPuppi"
     fatjet_type = "AK8PFPuppi"
-    jec_ak4_version = jec_ak8_version = {
-        2022: "V3",
-        2023: "V3",
-        2024: "V2",
-    }[year]
+    # Implementing new eras - Alex
+    # versions checked against the CAT jet_jerc.json.gz / fatJet_jerc.json.gz files:
+    # 2022 (pre/post EE): V3, 2023 preBPix: V2 (Summer23Prompt23_V2), 2023 postBPix: V3, 2024: V2
+    if year == 2023 and campaign.has_tag("preBPix"):
+        jec_ak4_version = jec_ak8_version = "V2"
+    else:
+        jec_ak4_version = jec_ak8_version = {
+            2022: "V3",
+            2023: "V3",
+            2024: "V2",
+        }[year]
 
     jec_params = {
         "Jet": {
@@ -284,7 +290,9 @@ def btag_sf_cfg(
         year: int = None,
 ) -> list[tuple, list]:
     name = ("deepJet_shape") if year != 2024 else ("UParTAK4_kinfit")
-    discr = "btagPNetB" if year != 2024 else "btagUParTAK4B"
+    # Implementing new eras - Alex
+    # deepJet_shape must be evaluated on the DeepJet score (was btagPNetB)
+    discr = "btagDeepFlavB" if year != 2024 else "btagUParTAK4B"
     jec_sources = [
         "",  # same as "Total"
         "Absolute",
@@ -330,11 +338,20 @@ def btag_sf_cfg(
     #         # "fsrdef", "hdamp", "isrdef", "jer", "jes", "mass",
     #         # "statistic", "tune",
     #     ]
+    # Implementing new eras - Alex
+    # the Run 3 2022/2023 deepJet_shape corrections only contain the year-independent JES sources
+    # (checked in the CAT btagging.json.gz files) -> drop the year-suffixed ones
+    if year != 2024:
+        jec_sources = [src for src in jec_sources if not src.endswith(f"_{year}")]
+        jec_sources = [src for src in jec_sources if src not in ("Absolute", "BBEC1", "EC2", "HF")]
+
     btag_sf_config = BTagSFConfig(
         correction_set=name,
         jec_sources=jec_sources,
         discriminator=discr,
-        corrector_kwargs={"working_point": "M", "flavor": 5} if year == 2024 else {"working_point": "medium"},
+        # Implementing new eras - Alex
+        # shape corrections take no working point (extra kwargs were silently ignored before)
+        corrector_kwargs={"working_point": "M", "flavor": 5} if year == 2024 else {},
     )
 
     return btag_sf_config
@@ -368,6 +385,13 @@ def lepton_sf_cfg(
                         "2022Re-recoBCD",
                         "Tight",
                     ),
+                    # Implementing new eras - Alex
+                    # reco SFs (pt-binned working points, checked in the CAT electron.json.gz)
+                    "reco_sf_names": (
+                        "Electron-ID-SF",
+                        "2022Re-recoBCD",
+                        ["RecoBelow20", "Reco20to75", "RecoAbove75"],
+                    ),
                 },
                 "muon": {
                     "sf_names": (
@@ -390,6 +414,13 @@ def lepton_sf_cfg(
                         "Electron-ID-SF",
                         "2022Re-recoE+PromptFG",
                         "Tight",
+                    ),
+                    # Implementing new eras - Alex
+                    # reco SFs (pt-binned working points, checked in the CAT electron.json.gz)
+                    "reco_sf_names": (
+                        "Electron-ID-SF",
+                        "2022Re-recoE+PromptFG",
+                        ["RecoBelow20", "Reco20to75", "RecoAbove75"],
                     ),
                 },
                 "muon": {
@@ -414,6 +445,13 @@ def lepton_sf_cfg(
                         "2023PromptC",
                         "Tight",
                     ),
+                    # Implementing new eras - Alex
+                    # reco SFs (pt-binned working points, checked in the CAT electron.json.gz)
+                    "reco_sf_names": (
+                        "Electron-ID-SF",
+                        "2023PromptC",
+                        ["RecoBelow20", "Reco20to75", "RecoAbove75"],
+                    ),
                 },
                 "muon": {
                     "sf_names": (
@@ -436,6 +474,13 @@ def lepton_sf_cfg(
                         "Electron-ID-SF",
                         "2023PromptD",
                         "Tight",
+                    ),
+                    # Implementing new eras - Alex
+                    # reco SFs (pt-binned working points, checked in the CAT electron.json.gz)
+                    "reco_sf_names": (
+                        "Electron-ID-SF",
+                        "2023PromptD",
+                        ["RecoBelow20", "Reco20to75", "RecoAbove75"],
                     ),
                 },
                 "muon": {

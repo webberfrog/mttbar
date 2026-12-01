@@ -42,6 +42,13 @@ def set_defaults(
         # (3, "2022preEE"): DotDict.wrap({
         #     "reducer": "cf_default",
         # })
+        # Implementing new eras - Alex
+        # the default inference model must point at a Z' mass point that exists in the era
+        # (no Z' samples in 2022 v12 -> no default model; zprime_tt_m500_w5 exists in both 2023 eras)
+        (3, "2022preEE"): DotDict.wrap({"inference_model": None}),
+        (3, "2022postEE"): DotDict.wrap({"inference_model": None}),
+        (3, "2023preBPix"): DotDict.wrap({"inference_model": "an_v12_simplified__m500_w5"}),
+        (3, "2023postBPix"): DotDict.wrap({"inference_model": "an_v12_simplified__m500_w5"}),
     }
 
     override = overrides.get((run, tag), DotDict())

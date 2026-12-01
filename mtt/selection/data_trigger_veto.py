@@ -15,6 +15,11 @@ from mtt.selection.early import check_early
 np = maybe_import("numpy")
 ak = maybe_import("awkward")
 
+# Implementing new eras - Alex
+import law  # noqa: E402
+logger = law.logger.get_logger(__name__)
+_warned_missing_triggers = set()
+
 
 @selector(
     uses={
@@ -67,7 +72,15 @@ def data_trigger_veto(
                         events.HLT[trigger_name]
                     )
                 else:
-                    object_trigger_masks[key] = (False)
+                    # Implementing new eras - Alex
+                    # a missing path is skipped (and reported once) instead of resetting the whole OR of
+                    # this trigger group to False, which previously silently removed the channel
+                    if trigger_name not in _warned_missing_triggers:
+                        _warned_missing_triggers.add(trigger_name)
+                        logger.warning(
+                            f"trigger HLT_{trigger_name} not found in dataset {self.dataset_inst.name} "
+                            f"(config {self.config_inst.name}), skipping it",
+                        )
         # check if event is in early run period
         if "highpt_early" in triggers[object_name] and "highpt_late" in triggers[object_name]:
             is_early = self[check_early](events, trigger_config=trigger_config, **kwargs)

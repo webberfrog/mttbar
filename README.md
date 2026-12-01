@@ -19,6 +19,7 @@ UIC developments live in [webberfrog/mttbar](https://github.com/webberfrog/mttba
 | law docs | https://law.readthedocs.io/en/latest/ |
 | order docs | https://python-order.readthedocs.io/en/latest/ |
 | cmsdb (datasets / processes) | https://github.com/uhh-cms/cmsdb |
+| SPANet jet assignment (resolved ttbar reco) | [docs/spanet_reconstruction.md](docs/spanet_reconstruction.md) |
 
 Reference analysis note: `AN2023_120_v16`
 
@@ -163,7 +164,7 @@ Inspect a task tree: `law run <Task> ... --print-status 3,0`. For the full task 
 ### In progress
 - [ ] Alex: QIS variables plot (bugged, see commit `0562b23`)
 - [ ] Alex: Asymmetry hist hook `calculate_asymmetry` (`uic/plotting/hist_hooks.py`)
-- [ ] Alex: SPANet-based ttbar reconstruction (`uic/production/ttbar_reco_uic_spanet.py`) (Follow up over email)
+- [ ] Alex: SPANet-based ttbar reconstruction, resolved regime: producer `uic_spanet` + ML model `spanet` implemented (see [docs/spanet_reconstruction.md](docs/spanet_reconstruction.md)); next: train on real tt_sl, validate vs chi2
 - [x] Alex: Implement muon 2D cut (& verify whole selection)
 - [x] Alex: Determine is gen particles are first or last copy (They are last copy)
 - [ ] ...

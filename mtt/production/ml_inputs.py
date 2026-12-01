@@ -30,7 +30,8 @@ set_ak_column_f32 = functools.partial(set_ak_column, value_type=np.float32)
         choose_lepton,
         # AK4 jets
         "Jet.pt", "Jet.eta", "Jet.phi", "Jet.mass",
-        "Jet.btagUParTAK4B",
+        # Implementing new eras - Alex
+        # (AK4 b-tag column is added in the init from the config, NanoAOD-version dependent)
         # AK8 jets
         "FatJet.pt", "FatJet.eta", "FatJet.phi", "FatJet.mass",
         "FatJet.msoftdrop",
@@ -60,7 +61,10 @@ def ml_inputs(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
     met = events.PuppiMET
 
     # btag score for AK4 jets
-    jet["btagUParTAK4B"] = jet.btagUParTAK4B  # FIXME make configurable from config
+    # Implementing new eras - Alex
+    # the score is read from the configured b-tag column (UParTAK4 for v15, DeepJet for v12), but stored
+    # under the fixed name "btagUParTAK4B" so that ML column / variable names stay identical across eras
+    jet["btagUParTAK4B"] = jet[self.config_inst.x.jet_selection.ak4.btagger.column]
 
     # n-subjettiness discriminants for AK8 jets
     fatjet["tau32"] = fatjet.tau3 / fatjet["tau2"]  # avoid fatjet.tau2 to prevent conflict with vector behaviour
@@ -123,6 +127,11 @@ def ml_inputs(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
 def ml_inputs_init(self: Producer) -> None:
     # put ML input columns in separate namespace/table
     self.ml_namespace = "MLInput"
+
+    # Implementing new eras - Alex
+    config_inst = getattr(self, "config_inst", None)
+    if config_inst:
+        self.uses.add(f"Jet.{config_inst.x.jet_selection.ak4.btagger.column}")
 
     # store column names
     self.ml_columns = {
