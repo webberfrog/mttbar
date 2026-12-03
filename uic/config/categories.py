@@ -107,6 +107,14 @@ def add_categories_selection(config: od.Config) -> None:
         label=r"1t",
     )
 
+    # high-pt lepton regime (the only one the lepton-jet 2D cut applies to)
+    config.add_category(
+        name="pt_high",
+        id=50000,
+        selection="sel_pt_high",
+        label=r"high $p_{T}$",
+    )
+
     # number of jets
     config.add_category(
         name="0j",
@@ -155,6 +163,17 @@ def add_categories_selection(config: od.Config) -> None:
     }
 
     create_category_combinations(config, category_groups, name_fn, kwargs_fn=kwargs_fn, parent_mode="safe")
+
+    # high-pt combinations (e.g. 1m__0t__pt_high), in a separate call on purpose: an incomplete
+    # group is required in every combination it takes part in, so adding it to the groups above
+    # would replace 1m__0t, 1e__1t, ... (the default categories) by their pt_high versions
+    category_groups_pt = {
+        "lepton": CategoryGroup(["1e", "1m"], is_complete=True, has_overlap=False),
+        "n_top_tags": CategoryGroup(["0t", "1t"], is_complete=False, has_overlap=False),
+        "pt_regime": CategoryGroup(["pt_high"], is_complete=False, has_overlap=False),
+    }
+
+    create_category_combinations(config, category_groups_pt, name_fn, kwargs_fn=kwargs_fn, parent_mode="safe")
 
 
 def add_categories_production(config: od.Config) -> None:

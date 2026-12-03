@@ -240,6 +240,7 @@ Consequences:
 | `workflow_scripts/` | Johanna's workflow templates (gitignored except what is tracked) |
 | `examples/`, `bin/` | upstream example workflows; `mtt_inspect`, `mtt_diff` helpers |
 | `law.cfg`, `uic_law.cfg`, `law.nocert.cfg` | law configs (see above) |
+| `AN-26-039_afterReview.pdf` | CMS-internal source of the A_C method; gitignored, local only (see "Reference: CMS AN-26-039") |
 
 Producers are registered by import: `mtt.production.default` imports `ttbar_reco_uic`, which is
 why `--producers ...,uic,...` works although `law.cfg` does not list that module.
@@ -281,6 +282,84 @@ why `--producers ...,uic,...` works although `law.cfg` does not list that module
    contaminated unless the `inf`/`NaN` events are masked; whether the plot functions mask them is unchecked.
    To investigate: read-only script on the `tt_sl_powheg` `ProduceColumns` output, looking at `cos_theta`
    and the intermediate vectors in the affected events.
+
+---
+
+## Reference: CMS AN-26-039 (the A_C template method)
+
+`AN-26-039_afterReview.pdf` in the repo root: "Measurement of charge asymmetry in top quark pair
+events decaying semileptonically with the full Run2 UL dataset using the template method"
+(Escobar Franco, Gerber, Ozek Cetinok, Roy; UIC). Draft of 2026-07-07, 117 pages. It is the source
+of `mtt/plotting/plot_functions_asymmetry.py`, the `tanh_y` observable and the m_tt binning.
+Compared with the code on 2026-11-05 by reading both; nothing was run.
+
+**Do not commit it or copy its results.** The note is marked CMS-internal, and `webberfrog/mttbar`
+is public (an anonymous `git ls-remote` works). `*.pdf` is gitignored, so the file exists only in
+Lautaro's checkout. In tracked files, cite tables and figures by number instead of quoting expected
+sensitivities, yields, nominal asymmetries or calibration slopes.
+
+**Status and scope:** Run 2 UL, 138 fb⁻¹, e + μ, blinded, so Sec. 7.6 is Asimov only. Still open in
+the note: decomposed JEC (a total JEC is a placeholder) and the colour-reconnection variation. It
+covers A_C only; spin and entanglement code follows AN2023_120 instead, which is not in this repo.
+This repo runs 2024 NanoAOD v15, so tagger and trigger details do not carry over: the note uses
+DeepJet on matched CHS jets, DeepAK8-MD and Run 2 triggers. It leans on AN-2019/197 for the DNN,
+SFs and reconstruction; `cfg.x.chi2_parameters` still has that note's values (`TODO` for Run 3).
+
+### Method (Sec. 7)
+
+- Observable: Δ|y| = |y_t| − |y_t̄|, A_C = (N(Δ|y|>0) − N(Δ|y|<0)) / (sum), fitted in the bounded
+  X = tanh(Δ|y|) with **18 bins on [−1, 1]**.
+- Decompose gen-level X: ρ±(X) = ½[ρ(X) ± ρ(−X)], then ρ(X; f) = ρ⁺ + (1 − f)ρ⁻.
+- Event weight, from the binned **gen** X of the event: w(X; f) = [ρ⁺ + (1 − f)ρ⁻] / [ρ⁺ + ρ⁻].
+  The event is filled at its **reco** X, so the templates carry the detector response.
+- Sign trap: A_C^gen(f) = (1 − f) A_C^gen,nom. f = 0 is nominal, **f = +1 removes the asymmetry**,
+  f = −1 doubles it, and f is not bounded. The "NoAC" Up/Down templates are f = +1/−1.
+- ρ and A_C^gen,nom are taken **before any selection** (Table 16). Only tt̄ signal templates depend on f.
+- Differential: gen m_tt bins with edges 0, 500, 750, 1000, 1500, ∞ GeV give five POIs f_i. A variation
+  of f_i reweights only events from gen bin i, and all five reco m_tt categories are fitted together
+  with all five variations, which handles migrations (Eq. 32, Sec. 7.5). Templates are normalised to
+  the nominal yield.
+- Fit: binned profile likelihood in CMS Combine, with autoMCStats and the systematics of Table 15.
+- Validation: linearity and calibration (Figs. 26-28; the slopes are a check, **no correction is
+  applied**), closure with injected f (Table 17, Figs. 29-30), MadGraph as pseudo-data (Fig. 31).
+- Blinding: only symmetrised X is compared with data (Figs. 18-21).
+- tt̄ corrections (Sec. 3.3.5): NNLO QCD top-p_T SF3 weight, and EW κ(m_tt, cos θ*) at gen level.
+
+### Where the code differs
+
+"Same" here: reco and gen `tanh_y` (`ttbar_reco_uic.py:743-746`, `:937-942`), the top assigned by
+lepton charge, m_T-based rapidity, the 18-bin and m_tt binning (`uic/config/variables.py:366`, `:464`),
+muon and electron kinematic cuts for 2024, jet p_T and MET cuts, the top-tag veto and mass window,
+the high-p_T 2D cut, the ΔR 0.8 and 1.2 reconstruction requirements, and χ² < 30.
+
+| Item | AN-26-039 | Here |
+|---|---|---|
+| Gen ρ and A_C^gen,nom | all generated events | selected events only, so post-selection (docstring, `plot_functions_asymmetry.py:29`); not comparable with Table 16 |
+| Fit for f | Combine likelihood with systematics | **none**; `_estimate_f` is a linear estimate with stat errors. `mtt/inference/` is Johanna's limit-setting code |
+| Differential f_i | per gen m_tt bin (Eq. 32) | **not implemented**: the plot functions take gen X vs reco X only, and there are no reco m_tt categories (`mtt_reco_5bin`/`mtt_gen_5bin` are variables) |
+| Signal region | DNN tt̄ node and χ² < 30 | `chi2pass` only; default `ml_model` is `None` (see `BACKGROUND_LITERATURE.md`) |
+| tt̄ NNLO QCD and EW weights | applied | none found; `top_pt_weight` is commented out (`mtt/production/weights.py:75-76`) |
+| Low-p_T muon cut | ΔR > 0.3 or p_T,rel > 10 GeV (Eq. 6, against large-weight QCD MC) | **absent**: the 2D cut is high-p_T only (`mtt/selection/jets.py:383`); `qcd_spikes` is a separate selector |
+| b-tagged jet | p_T > 50 GeV | any selected jet, p_T > 30 GeV (`mtt/selection/jets.py:88`) |
+| Electron veto | `mvaNoIso` wp90 | `cutBased` ≥ 3 (`uic/config/run3/uic_config.py:312-315`) |
+| Jets in χ² combinatorics | leading 10 | leading 9 (`n_jet_max`, `uic_config.py:490`) |
+| Toponium process | included | no match in `uic/` |
+
+Not compared: triggers, SFs, and the systematics of Table 15 one by one. For QCD, the note uses MC
+only with a 20% normalisation uncertainty, so it offers no data-driven design to compare with
+`DATA_FAIL_LEPTON_JET_2D.md`; Table 14 shows how large the QCD MC statistical error is.
+
+### Reading the note and the code together
+
+- **Citations in the code are from an older version of the note.** In the code → in this PDF:
+  Eq. 24 → 25, Eq. 25 and "Eq. 29" → 26, Eqs. 17/19 → 18/20, Fig. 6 → 14, Fig. 7 → 15,
+  Figs. 8/12 → 16/22, "l. 788" → l. 838. The `plot_functions_asymmetry.py` line numbers above match
+  the `uic/` and `mtt/` copies, which are identical.
+- Internal mismatch: the per-bin calibration slopes in the text (Sec. 7.3) disagree with the legend of
+  Fig. 28; only the inclusive value matches. Do not use them as a target until this is clarified.
+- The ≈1% SM A_C in Sec. 2.1 is the NNLO + NLO EW prediction. POWHEG's nominal value (Table 16) is
+  smaller, so that is the number to compare a gen-level A_C from this repo against, and only for the
+  pre-selection Run 2 sample.
 
 ---
 

@@ -73,6 +73,55 @@ def data_datasets(
     print_log_msg(f"Added {len(data_datasets)} data datasets.", log)
 
 
+def data_fail_lepton_jet_2d_datasets(
+        config: od.Config,
+        limit_dataset_files: int | None = None,
+        log: bool = False,
+) -> None:
+    """
+    Adds a "shadow" copy of each muon data dataset, to be used as a data-driven QCD template: the
+    shadow reads the same files as its original, but the selector inverts the lepton-jet 2D cut
+    for it (see the tag below), so it only keeps the events that FAIL the cut. Needs the process
+    *data_fail_lepton_jet_2d* to be in the config already, and the original data datasets.
+
+    The shadows are flagged as data (selection and weights follow the data path: no generator
+    weights, JSON filter, trigger veto) but belong to a non-data process, so plots stack them like
+    MC. Only muon streams are copied: no high-pt electron event fails the 2D cut, and an empty
+    dataset crashes cf.ProduceColumns.
+    """
+    process = config.get_process("data_fail_lepton_jet_2d")
+
+    # materialize first, as the loop below adds datasets to the config
+    originals = [ds for ds in config.datasets if ds.has_tag("is_mu_data")]
+
+    for orig in originals:
+        info = orig.info["nominal"]
+
+        # not starting with "data_mu"/"data_e", so that the "data" dataset group and the stream
+        # tags of data_datasets do not pick the shadow up
+        name = f"data_fail_lepton_jet_2d_{orig.name[len('data_'):]}"
+
+        ds = config.add_dataset(
+            name=name,
+            id=orig.id + 500_000_000,
+            is_data=True,
+            processes=[process],
+            keys=list(info.keys),
+            n_files=info.n_files,
+            n_events=info.n_events,
+            aux=dict(orig.aux),
+        )
+
+        # keep the original tags (is_data, is_mu_data): data_trigger_veto needs the stream tag
+        ds.add_tag(set(orig.tags) | {"is_data_fail_lepton_jet_2d"})
+
+        if limit_dataset_files:
+            for ds_info in ds.info.values():
+                ds_info.n_files = min(ds_info.n_files, limit_dataset_files)
+
+    print_log_msg(f"Added {len(originals)} data_fail_lepton_jet_2d datasets.", log)
+
+
 def dy_datasets(
         config: od.Config,
         limit_dataset_files: int | None = None,

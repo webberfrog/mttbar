@@ -26,6 +26,7 @@ from uic.plotting.hist_hooks import hist_hooks
 
 from uic.config.datasets_uic import (
     data_datasets,
+    data_fail_lepton_jet_2d_datasets,
     dy_datasets,
     w_lnu_datasets,
     qcd_datasets,
@@ -115,6 +116,16 @@ def add_new_config(
     cfg.add_process(procs.n.data)
     data_datasets(cfg, limit_dataset_files, log=False)
 
+    # data events failing the lepton-jet 2D cut, used as a data-driven QCD template: the datasets
+    # are flagged as data, but the process is not, so that plots stack it like MC
+    cfg.add_process(
+        name="data_fail_lepton_jet_2d",
+        id=9_000_001,
+        is_data=False,
+        label="Data, fails 2D cut",
+    )
+    data_fail_lepton_jet_2d_datasets(cfg, limit_dataset_files, log=False)
+
     cfg.add_process(procs.n.tt_sl)
     tt_sl_datasets(cfg, limit_dataset_files, log=False)
 
@@ -198,6 +209,7 @@ def add_new_config(
         "tt_dl": "#984ea3",  # purple
         "tt_fh": "#CCCCCC",  # light gray
         "qcd": "#5E8FFC",  # blue
+        "data_fail_lepton_jet_2d": "#E7298A",  # magenta
         "w_lnu": "#82FF28",  # green
         "w_lnu_1j": "#006400",  # dark green
         "w_lnu_2j": "#98FB98",  # light green

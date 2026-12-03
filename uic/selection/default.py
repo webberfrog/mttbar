@@ -23,8 +23,9 @@ from columnflow.production.processes import process_ids
 from mtt.selection.general import jet_energy_shifts
 from mtt.selection.lepton import lepton_selection
 from mtt.selection.cutflow_features import cutflow_features
-from mtt.selection.jets import jet_selection, top_tagged_jets, lepton_jet_2d_selection
+from mtt.selection.jets import jet_selection, top_tagged_jets
 from mtt.selection.jets import met_selection
+from uic.selection.lepton_jet_2d_fail import lepton_jet_2d_or_fail
 from mtt.selection.qcd_spikes import qcd_spikes
 from mtt.selection.data_trigger_veto import data_trigger_veto
 
@@ -39,7 +40,7 @@ ak = maybe_import("awkward")
 
 @selector(
     uses={
-        jet_selection, lepton_selection, met_selection, top_tagged_jets, lepton_jet_2d_selection,
+        jet_selection, lepton_selection, met_selection, top_tagged_jets, lepton_jet_2d_or_fail,
         qcd_spikes,
         data_trigger_veto,
         cutflow_features,
@@ -53,7 +54,7 @@ ak = maybe_import("awkward")
         jet_veto_map,
     },
     produces={
-        jet_selection, lepton_selection, met_selection, top_tagged_jets, lepton_jet_2d_selection,
+        jet_selection, lepton_selection, met_selection, top_tagged_jets, lepton_jet_2d_or_fail,
         qcd_spikes,
         data_trigger_veto,
         cutflow_features,
@@ -105,7 +106,8 @@ def default(
     results += met_results
 
     # jet-lepton 2D cut
-    events, lepton_jet_2d_results = self[lepton_jet_2d_selection](
+    # (inverted for the data_fail_lepton_jet_2d shadow datasets, see lepton_jet_2d_or_fail)
+    events, lepton_jet_2d_results = self[lepton_jet_2d_or_fail](
         events,
         lepton_results,
         **kwargs,
