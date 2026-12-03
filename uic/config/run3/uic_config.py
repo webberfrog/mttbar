@@ -63,8 +63,41 @@ from uic.config.corrections import (
 
 import order as od
 
+# Implementing new eras - Alex
+import law
+logger = law.logger.get_logger(__name__)
 
 thisdir = os.path.dirname(os.path.abspath(__file__))
+
+
+# Implementing new eras - Alex
+# 13.6 TeV cross sections (in pb) for processes that have none in cmsdb, keyed by process name;
+# filled in by set_missing_xsecs (source given per entry)
+MISSING_XSECS_13P6 = {}
+
+
+# Implementing new eras - Alex
+def set_missing_xsecs(cfg: od.Config, ecm: float = 13.6) -> None:
+    """
+    Fill in cross sections at *ecm* missing in cmsdb for all MC leaf processes of datasets in *cfg*,
+    using :py:data:`MISSING_XSECS_13P6`, and warn about any that are still missing (these would make
+    the normalization weight producer fail later on).
+    """
+    still_missing = set()
+    for dataset_inst in cfg.datasets:
+        if dataset_inst.is_data:
+            continue
+        for process_inst in dataset_inst.processes:
+            if process_inst.xsecs.get(ecm, None) is not None:
+                continue
+            if process_inst.name in MISSING_XSECS_13P6:
+                process_inst.xsecs[ecm] = MISSING_XSECS_13P6[process_inst.name]
+            elif not process_inst.name.startswith("zprime_tt"):  # Z' xsecs are patched separately
+                still_missing.add(process_inst.name)
+    if still_missing:
+        logger.warning(
+            f"config {cfg.name}: no {ecm} TeV cross section for processes {', '.join(sorted(still_missing))}",
+        )
 
 
 def add_new_config(
@@ -156,16 +189,18 @@ def add_new_config(
                 # print("Setting it to 0.1 pb.")
                 process_inst.xsecs[13.6] = Number(0.1)
 
+    # Implementing new eras - Alex
+    # DY, QCD and W+jets are added for all Run 3 eras (dataset lists per era in datasets_uic.py)
+    cfg.add_process(procs.n.dy)
+    dy_datasets(cfg, limit_dataset_files, log=False)
+
+    cfg.add_process(procs.n.qcd)
+    qcd_datasets(cfg, limit_dataset_files, log=False)
+
+    cfg.add_process(procs.n.w_lnu)
+    w_lnu_datasets(cfg, limit_dataset_files, log=False)
+
     if year == 2024:
-        cfg.add_process(procs.n.dy)
-        dy_datasets(cfg, limit_dataset_files, log=False)
-
-        cfg.add_process(procs.n.qcd)
-        qcd_datasets(cfg, limit_dataset_files, log=False)
-
-        cfg.add_process(procs.n.w_lnu)
-        w_lnu_datasets(cfg, limit_dataset_files, log=False)
-
         cfg.add_process(procs.n.w_lnu_1j)
 
         cfg.add_process(procs.n.w_lnu_2j)
@@ -173,6 +208,10 @@ def add_new_config(
         cfg.add_process(procs.n.w_lnu_3j)
 
         cfg.add_process(procs.n.w_lnu_4j)
+
+    # Implementing new eras - Alex
+    # fill in 13.6 TeV cross sections missing in cmsdb for the processes registered above
+    set_missing_xsecs(cfg)
 
     # cfg.add_process(procs.n.hscalar_tt)
     # hscalar_datasets(cfg, log=True)
@@ -226,31 +265,42 @@ def add_new_config(
     }
 
     # process settings groups to quickly define settings for ProcessPlots
-    if year == 2024:
-        cfg.x.process_settings_groups = {
-            "default": [
-                ["zprime_tt_m400_w40", "scale=2000", "unstack"],
-            ],
-            "unstack_all": [
-                [proc, "unstack"] for proc in cfg.processes
-            ],
-        }
+    # Implementing new eras - Alex
+    # applied for all eras; the "default" signal is the first Z' process actually present in this config
+    # (zprime_tt_m400_w40 used before is not part of any campaign)
+    # (derived from the datasets, since the process tree also contains Z' points without samples)
+    zprime_procs = [
+        dataset_inst.processes.get_first().name
+        for dataset_inst in cfg.datasets
+        if dataset_inst.has_tag("is_zprime")
+    ]
+    cfg.x.process_settings_groups = {
+        "default": [
+            [zprime_procs[0], "scale=2000", "unstack"],
+        ] if zprime_procs else [],
+        "unstack_all": [
+            [proc, "unstack"] for proc in cfg.processes
+        ],
+    }
 
-        # zprime_base_label = r"Z'$\rightarrow$ $t\overline{t}$"
-        # zprime_mass_labels = {
-        #     # "zprime_tt_m500_w50": "$m$ = 0.5 TeV",
-        #     # "zprime_tt_m1000_w100": "$m$ = 1 TeV",
-        #     # "zprime_tt_m3000_w300": "$m$ = 3 TeV",
-        #     "zprime_tt_m7000_w70": "$m$ = 7 TeV",
-        # }
+    # Implementing new eras - Alex
+    # colors are set for all eras (previously only inside the 2024 branch)
 
-        # for proc, zprime_mass_label in zprime_mass_labels.items():
-        #     proc_inst = cfg.get_process(proc)
-        #     proc_inst.label = f"{zprime_base_label} ({zprime_mass_label})"
+    # zprime_base_label = r"Z'$\rightarrow$ $t\overline{t}$"
+    # zprime_mass_labels = {
+    #     # "zprime_tt_m500_w50": "$m$ = 0.5 TeV",
+    #     # "zprime_tt_m1000_w100": "$m$ = 1 TeV",
+    #     # "zprime_tt_m3000_w300": "$m$ = 3 TeV",
+    #     "zprime_tt_m7000_w70": "$m$ = 7 TeV",
+    # }
 
-        for proc in cfg.processes:
-            cfg.get_process(proc).color1 = colors.get(proc.name, "#aaaaaa")
-            cfg.get_process(proc).color2 = colors.get(proc.name, "#000000")
+    # for proc, zprime_mass_label in zprime_mass_labels.items():
+    #     proc_inst = cfg.get_process(proc)
+    #     proc_inst.label = f"{zprime_base_label} ({zprime_mass_label})"
+
+    for proc in cfg.processes:
+        cfg.get_process(proc).color1 = colors.get(proc.name, "#aaaaaa")
+        cfg.get_process(proc).color2 = colors.get(proc.name, "#000000")
 
     # verify that the root processes of each dataset (or one of their
     # ancestor processes) are registered in the config
@@ -259,6 +309,32 @@ def add_new_config(
     # add tagger working points
     cfg.x.btag_wp_names = btag_params(cfg)
     cfg.x.toptag_wp = toptag_params(cfg)
+
+    # Implementing new eras - Alex
+    # tagger columns depend on the NanoAOD version:
+    #   v15 (2024): UParTAK4 for AK4 (and AK8 subjets), GlobalParT v3 for top tagging
+    #   v12 (2022/2023): DeepJet for AK4, DeepCSV for AK8 subjets (only b-tag score stored for
+    #                    SubJet in v12), ParticleNet (with mass) for top tagging
+    if vnano >= 15:
+        tagger_cfg = DotDict.wrap({
+            "ak4_btag_column": "btagUParTAK4B",
+            "ak4_btag_wp": cfg.x.btag_wp_names.UParTAK4.medium,
+            "subjet_btag_column": "btagUParTAK4B",
+            "toptag_column": [
+                "globalParT3_TopbWqq",
+                "globalParT3_TopbWq",
+                "globalParT3_QCD",
+            ],
+            "toptag_wp": cfg.x.toptag_wp.GloParTv3.tight,
+        })
+    else:
+        tagger_cfg = DotDict.wrap({
+            "ak4_btag_column": "btagDeepFlavB",
+            "ak4_btag_wp": cfg.x.btag_wp_names.deepjet.medium,
+            "subjet_btag_column": "btagDeepB",
+            "toptag_column": ["particleNetWithMass_TvsQCD"],
+            "toptag_wp": cfg.x.toptag_wp.particle_net.tight,
+        })
 
     #
     # selector configuration
@@ -327,11 +403,10 @@ def add_new_config(
                 "e": [50, 40],
                 "mu": [50, 50],
             },
+            # Implementing new eras - Alex
             "btagger": {
-                "column": "btagDeepFlavB" if year != 2024 else "btagUParTAK4B",
-                # "column": "btagDeepFlavB" if year != 2024 else "btagPNetB",
-                "wp": cfg.x.btag_wp_names.deepjet.medium if year != 2024 else cfg.x.btag_wp_names.UParTAK4.medium,
-                # "wp": cfg.x.btag_wp.deepjet.medium if year != 2024 else cfg.x.btag_wp.particle_net.medium,
+                "column": tagger_cfg.ak4_btag_column,
+                "wp": tagger_cfg.ak4_btag_wp,
             },
         },
         "ak8": {
@@ -342,13 +417,15 @@ def add_new_config(
                 "toptagged": 400,
             },
             "msoftdrop": [105, 210],
+            # Implementing new eras - Alex
             "toptagger": {
-                "column": ["particleNetWithMass_TvsQCD"] if year != 2024 else [
-                    "globalParT3_TopbWqq",
-                    "globalParT3_TopbWq",
-                    "globalParT3_QCD",
-                ],
-                "wp": cfg.x.toptag_wp.particle_net.tight if year != 2024 else cfg.x.toptag_wp.GloParTv3.tight,
+                "column": tagger_cfg.toptag_column,
+                "wp": tagger_cfg.toptag_wp,
+            },
+            # Implementing new eras - Alex
+            # b-tag score used to pick the b-like subjet of the top-tagged AK8 jet (ttbar reco)
+            "subjet_btagger": {
+                "column": tagger_cfg.subjet_btag_column,
             },
             "delta_r_lep": 0.8,
         },
@@ -373,7 +450,11 @@ def add_new_config(
 
     # trigger paths for muon/electron channels
     # TODO update to relevant Run 3 triggers
-    cfg.x.triggers = DotDict.wrap({
+    # Implementing new eras - Alex
+    # triggers are defined per campaign tag; all paths below were checked to exist (and to fire at
+    # unprescaled rates) in NanoAOD v12 data of 2022C/D/F and 2023C/D, so all Run 3 eras currently share
+    # the same set; override single eras in `era_trigger_overrides` if needed
+    common_triggers = {
         "lowpt": {
             "all": {
                 "triggers": {
@@ -402,7 +483,12 @@ def add_new_config(
                 },
             },
         },
-    })
+    }
+    # Implementing new eras - Alex
+    era_trigger_overrides = {
+        # e.g. "2022preEE": {...},
+    }
+    cfg.x.triggers = DotDict.wrap(era_trigger_overrides.get(cfg.x.cpn_tag, common_triggers))
 
     #
     # MET filters
@@ -727,6 +813,11 @@ def add_new_config(
     cfg.x.met_phi_correction = met_phi_cfg(cfg)  # METPhiConfig object
     cfg.x.jet_id = jet_id_cfg()["Jet"]  # JetIdConfig object
     cfg.x.fatjet_id = jet_id_cfg()["FatJet"]  # JetIdConfig object
+    # Implementing new eras - Alex
+    # the correctionlib jet id needs (ch/ne)Multiplicity (and FatJet energy fractions), which NanoAOD v12
+    # does not store; for v12 the stored jetId flag is used instead, which is only affected by the known
+    # v12 jet id bug for |eta| > 2.7, outside of this analysis' AK4/AK8 acceptance (|eta| < 2.5)
+    cfg.x.recompute_jet_id = vnano >= 15
 
     # top pt reweighting parameters
     # https://twiki.cern.ch/twiki/bin/viewauth/CMS/TopPtReweighting#TOP_PAG_corrections_based_on_dat?rev=31
@@ -854,7 +945,9 @@ def add_new_config(
     add_external("jet_jerc", (cat_info.get_file("jme", "jet_jerc.json.gz"), "v1"))
 
     # fat jet energy correction
-    add_external("fat_jet_jerc", (cat_info.get_file("jme", "fat_jet_jerc.json.gz" if year != 2024 else "fatJet_jerc.json.gz"), "v1"))  # noqa: E501
+    # Implementing new eras - Alex
+    # the file is called fatJet_jerc.json.gz in the CAT snapshots of all Run 3 eras (incl. 2022/2023 v12)
+    add_external("fat_jet_jerc", (cat_info.get_file("jme", "fatJet_jerc.json.gz"), "v1"))
 
     # jet veto map
     add_external("jet_veto_map", (cat_info.get_file("jme", "jetvetomaps.json.gz"), "v1"))
@@ -998,6 +1091,12 @@ def add_new_config(
 
             # AK8 subjets (needed to pick the higher b-tag-score subjet in the boosted regime)
             "SubJet.{pt,eta,phi,mass,btagUParTAK4B}",
+
+            # Implementing new eras - Alex
+            # tagger columns as configured for this NanoAOD version (DeepJet/DeepCSV/PNet for v12)
+            f"{{Jet,BJet,LightJet,LooseJet}}.{tagger_cfg.ak4_btag_column}",
+            f"SubJet.{tagger_cfg.subjet_btag_column}",
+            *(f"{{FatJet,FatJetTopTag,FatJetTopTagDeltaRLepton}}.{col}" for col in tagger_cfg.toptag_column),
 
             # generator quantities
             "Generator.*",

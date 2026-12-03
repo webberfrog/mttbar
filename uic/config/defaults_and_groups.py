@@ -42,6 +42,13 @@ def set_defaults(
         # (3, "2022preEE"): DotDict.wrap({
         #     "reducer": "cf_default",
         # })
+        # Implementing new eras - Alex
+        # the default inference model must point at a Z' mass point that exists in the era
+        # (no Z' samples in 2022 v12 -> no default model; zprime_tt_m500_w5 exists in both 2023 eras)
+        (3, "2022preEE"): DotDict.wrap({"inference_model": None}),
+        (3, "2022postEE"): DotDict.wrap({"inference_model": None}),
+        (3, "2023preBPix"): DotDict.wrap({"inference_model": "an_v12_simplified__m500_w5"}),
+        (3, "2023postBPix"): DotDict.wrap({"inference_model": "an_v12_simplified__m500_w5"}),
     }
 
     override = overrides.get((run, tag), DotDict())
@@ -49,6 +56,22 @@ def set_defaults(
 
     for key, value in merged_defaults.items():
         setattr(config.x, f"default_{key}", value)
+
+    # style config overrides passed to all columnflow plot functions (deep-merged into style_config);
+    # select a group via --custom-style-config <name>, otherwise the default below is used
+    legend_small = {
+        "legend_cfg": {
+            "fontsize": "small",  # relative to the mplhep CMS base size; can also be a number
+            "title_fontsize": "small",
+            "labelspacing": 0.3,
+            "handlelength": 1.5,
+        },
+    }
+    config.x.custom_style_config_groups = DotDict.wrap({
+        "legend_small": legend_small,
+        "legend_xsmall": {"legend_cfg": {"fontsize": "x-small", "title_fontsize": "x-small"}},
+    })
+    config.x.default_custom_style_config = "legend_small"
 
 
 def set_process_groups(

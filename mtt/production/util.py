@@ -183,15 +183,16 @@ def lv_sum(lv_arrays):
 
     return tmp_lv_sum
 
-def lv_nrk(top_ttrest, beam_ttrest):
+def lv_nrk(top_ttrest):
     """
     Construct the orthonormal helicity basis (`k`, `n`, `r`) used for top-quark
-    spin-correlation observables, following the standard Bernreuther & Si
-    conventions (see e.g. arXiv:1508.05271).
+    spin-correlation observables, following arXiv:1508.05271 (eq. 4.13, table 5) and
+    Aguilar-Saavedra & Casas, EPJC 82 (2022) 666 (sec. 4).
 
-    `top_ttrest` must be the four-vector of the (charge-identified) top quark --
-    not the antitop -- and `beam_ttrest` the four-vector of one of the proton
-    beams, both already boosted into the ttbar rest frame.
+    `top_ttrest` must be the four-vector of the (charge-identified) top quark -- not the
+    antitop -- boosted into the ttbar rest frame. As in both references, the beam direction is
+    the fixed lab-frame proton direction p_hat = (0, 0, 1) (not boosted into the ttbar rest
+    frame). The basis is independent of which proton is chosen.
 
     Returns a dict of three unit three-vectors ``{"k": ..., "n": ..., "r": ...}`` plus the
     scalar ``"cos_theta"`` (the top quark's production angle cosine w.r.t. the beam, i.e.
@@ -199,19 +200,28 @@ def lv_nrk(top_ttrest, beam_ttrest):
     project the direction of any decay product, itself boosted into the rest
     frame of its own parent (top or antitop), onto the (k, n, r) axes.
     """
-    k_hat = top_ttrest.pvec.unit
-    p_hat = beam_ttrest.pvec.unit
+    k_hat = top_ttrest.pvec / top_ttrest.pvec.p
+    p_hat = ak.zip(
+        {
+            "x": ak.zeros_like(k_hat.x),
+            "y": ak.zeros_like(k_hat.x),
+            "z": ak.ones_like(k_hat.x),
+        },
+        with_name="ThreeVector",
+        behavior=k_hat.behavior,
+    )
 
     cos_theta = k_hat.dot(p_hat)
     # guard against floating-point roundoff pushing |cos_theta| a hair past 1
     cos_theta = ak.where(cos_theta > 1.0, 1.0, ak.where(cos_theta < -1.0, -1.0, cos_theta))
     sin_theta = np.sqrt(1 - cos_theta ** 2)
-    # sign(cos_theta) flip, following the common convention that keeps the
-    # (n, r) axes continuous across cos_theta = 0 (see e.g. arXiv:2311.02543)
+    # sign(cos_theta) factor required by the Bose symmetry of the gg initial state
+    # (arXiv:1508.05271, eq. 4.13 and table 5: a_n = sign(y_p) n_p, a_r = sign(y_p) r_p)
     sign = np.sign(cos_theta)
 
     r_hat = (sign / sin_theta) * (p_hat - cos_theta * k_hat)
-    n_hat = (sign / sin_theta) * k_hat.cross(p_hat)
+    # n_p = (p_hat x k_hat) / r_p, as in arXiv:1508.05271 eq. 4.13 (note the order)
+    n_hat = (sign / sin_theta) * p_hat.cross(k_hat)
 
     return {"k": k_hat, "n": n_hat, "r": r_hat, "cos_theta": cos_theta}
 

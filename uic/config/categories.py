@@ -174,6 +174,17 @@ def add_categories_selection(config: od.Config) -> None:
     }
 
     create_category_combinations(config, category_groups_pt, name_fn, kwargs_fn=kwargs_fn, parent_mode="safe")
+    # standalone category containing every event that reaches it, without any requirement. Not
+    # combined with the groups above, and outside the 7-digit numbering scheme. Intended for the
+    # `no_selection` selector (mtt.selection.no_selection), where events without a selected
+    # lepton belong to none of the categories above; with the default selector it simply
+    # contains all selected events.
+    config.add_category(
+        name="nosel",
+        id=200_000_000,
+        selection="sel_incl",
+        label="no selection",
+    )
 
 
 def add_categories_production(config: od.Config) -> None:
