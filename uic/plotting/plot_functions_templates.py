@@ -34,7 +34,9 @@ prefix `gen_` of their names, the remaining axis is the reco observable.
 
 Output file
 -----------
-`<template_file>_<category>_<observable>.npz`, with the arrays (R = number of reco bins, K = number of Gamma values,
+One `.npz` file per category and observable, written by the law task `cf.PlotWidthTemplates`
+(`uic/tasks/width.py`) into columnflow's store, next to the plot (`templates__proc_<processes>__cat_<category>__
+var_<variables>.npz`), with the arrays (R = number of reco bins, K = number of Gamma values,
 "flow" = the underflow bin in front and the overflow bin behind the R bins, so R + 2 entries):
 
     gammas       (K,)       the Gamma values in GeV, ascending
@@ -50,10 +52,13 @@ Use
 ---
 .. code-block:: bash
 
-    law run cf.PlotVariables2D --version tw_v1 --datasets tt_sl_powheg --processes tt_sl --categories incl \\
-        --variables gen_mt_tmpl-gen_mtbar_tmpl-mlb_btagged \\
-        --plot-function uic.plotting.plot_functions_templates.plot_width_template_set \\
-        --general-settings "template_file=/path/templates.npz"
+    law run cf.PlotWidthTemplates --version tw_v1 --datasets tt_sl_powheg --processes tt_sl --categories incl \\
+        --producers default --hist-producer all_weights \\
+        --variables gen_mt_tmpl-gen_mtbar_tmpl-mlb_btagged
+
+(The task sets this plot function and the output path itself. With a plain `cf.PlotVariables2D` call, pass
+`--plot-function uic.plotting.plot_functions_templates.plot_width_template_set` and
+`--general-settings "template_file=/path/templates.npz"` instead.)
 
 Approximations (also in the comments below)
 -------------------------------------------
@@ -217,6 +222,7 @@ def plot_width_template_set(
     gammas=None,
     signal_process: str | tuple = "tt_sl",
     relativistic: bool | str = True,
+    template_path: str | None = None,
     template_file: str | None = None,
     plot_gammas=(0.7, 3.0),
     **kwargs,
@@ -234,8 +240,11 @@ def plot_width_template_set(
     - `signal_process`: the processes that are reweighted, several separated by ";" (all of ttbar should be: tt_sl,
       tt_dl, tt_fh; the dilepton and fully hadronic samples need the columns produced for them first)
     - `relativistic`: Breit-Wigner form, default True
-    - `template_file`: where to save; the category and the observable name are appended to the file name, so
-      `templates.npz` becomes `templates_incl_mlb_btagged.npz`. Without it nothing is saved (a plot only).
+    - `template_path`: the exact file to write. The law task `cf.PlotWidthTemplates` (`uic/tasks/width.py`) sets it to
+      its declared output in the store, so with that task there is nothing to set.
+    - `template_file`: for use with a plain plot task, where nothing sets `template_path`: the category and the
+      observable name are appended to this file name, so `templates.npz` becomes `templates_incl_mlb_btagged.npz`.
+      With neither, nothing is saved (a plot only).
     - `plot_gammas`: the Gamma values drawn in the figure (the nominal one is always drawn as the reference)
 
     The figure is made by `plot_width_templates`, i.e. from the same `_build_width_templates` as the saved file.
@@ -283,9 +292,14 @@ def plot_width_template_set(
         f"{100 * template_set['flow_fraction']:.3f} % of the signal outside the gen axes (weight 1):\n\n{table}\n",
     )
 
-    if template_file:
-        root, _ = os.path.splitext(str(template_file))
-        filename = f"{root}_{category_inst.name}_{reco_name}.npz"
+    if template_path or template_file:
+        if template_path:
+            # the exact path chosen by the law task
+            filename = str(template_path)
+        else:
+            root, _ = os.path.splitext(str(template_file))
+            filename = f"{root}_{category_inst.name}_{reco_name}.npz"
+        os.makedirs(os.path.dirname(os.path.abspath(filename)), exist_ok=True)
         meta = {
             "category": category_inst.name,
             "observable": reco_name,

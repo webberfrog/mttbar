@@ -236,10 +236,23 @@ summing over the gen axes leaves the template.
 | [uic/plotting/plot_functions_templates.py](uic/plotting/plot_functions_templates.py) | `default_gamma_grid` (the 55 ATLAS values), `build_template_set` (reweighting, sanity check, `n_eff`), `save_template_set` / `load_template_set` (`.npz` + JSON metadata), and the plot function `plot_width_template_set` that builds, saves, logs a summary table and draws a few templates |
 | [uic/plotting/plot_functions_width.py](uic/plotting/plot_functions_width.py) | `_bin_weights` now integrates the Breit-Wigner exactly (arctan) instead of averaging 16 points per bin, which failed when Gamma was smaller than the bin |
 | [uic/config/variables.py](uic/config/variables.py) | `gen_mt_tmpl`, `gen_mtbar_tmpl`: gen masses over 100-250 GeV with variable bins (131 bins; 0.1 GeV at 170-175, 0.5 GeV around it, 1 GeV and 5 GeV further out) |
-| [scripts/top_width/width_templates.sh](scripts/top_width/width_templates.sh) | one `law run cf.PlotVariables2D` per category (`incl`, `1e`, `1m`) and observable (`mlb_btagged`, `mlb`); files in `width_templates/` as `templates_<category>_<observable>.npz` |
+| [uic/tasks/width.py](uic/tasks/width.py) | the law task `cf.PlotWidthTemplates`: `cf.PlotVariables2D` with the template plot function as default and the `.npz` as a declared output in the store, next to the plot (see "Output and task" below); registered in `uic_law.cfg` as `uic.tasks.width` |
+| [scripts/top_width/width_templates.sh](scripts/top_width/width_templates.sh) | one `law run cf.PlotWidthTemplates` per category (`incl`, `1e`, `1m`) and observable (`mlb_btagged`, `mlb`) |
 
 The file holds `gammas`, `reco_edges`, `values`, `variances` (flow bins included), `n_eff` per Gamma and a metadata string
 (category, observable, mass, Gamma_0, fraction outside the gen axes, ...). The fit reads it with plain numpy.
+
+**Output and task.** The first version wrote the files through a plot-function setting into `width_templates/` in the repo
+(run once on 2026-12-03: six files, `incl` = `1e` + `1m` to 1e-16 at every Gamma, the b-tagged subset below the full
+sample in every bin, which holds 51 % of the events). Plot functions cannot declare outputs, so the files are now an output
+of a law task, `cf.PlotWidthTemplates` ([uic/tasks/width.py](uic/tasks/width.py)): a thin subclass of `cf.PlotVariables2D`
+(so requirements, histogram loading, category and process selection and hist hooks are columnflow's own) that sets the
+template plot function as default, adds `templates__proc_<processes>__cat_<category>__var_<variables>.npz` to its
+`output()`, and hands that path to the plot function through `get_plot_parameters()`. Law therefore treats the task as
+done only when the `.npz` exists, `--remove-output` removes it, and the fit task can require it. Checked without running
+it: law finds the task after `law index`, `--print-output` shows the `.npz` and the `.png` in
+`cf.PlotWidthTemplates/.../tw_v1/`, `--print-status` shows only the plot step to run (the merged histograms of the first run
+are reused), and an instance of the task passes exactly its declared output path to the plot function.
 
 Checks done (outside law, in the columnar sandbox):
 
@@ -261,8 +274,10 @@ What the log table shows: the effective statistics of a template shrinks away fr
 templates are known only to a few percent per bin (the template statistical uncertainty of the ATLAS paper).
 
 Not done: `tt_dl` and `tt_fh` are not reweighted yet (their gen columns have to be produced first; pass
-`signal_process=tt_sl;tt_dl;tt_fh`), only the nominal shift, only the regions that exist (`incl`, `1e`, `1m`), and the
-real law run (the first run makes the new 3D histograms). [scripts/top_width/mlb_templates.sh](scripts/top_width/mlb_templates.sh)
+`signal_process=tt_sl;tt_dl;tt_fh`), only the nominal shift, only the regions that exist (`incl`, `1e`, `1m`), and a run
+of the task `cf.PlotWidthTemplates` itself (the earlier script version, which wrote the files through a plot-function
+setting, ran for all six category / observable combinations, in about 14 minutes, and made the merged histograms the task
+reuses). [scripts/top_width/mlb_templates.sh](scripts/top_width/mlb_templates.sh)
 is superseded by `width_templates.sh` (it has the old 150-195 GeV axes and lists several categories and variables in one call).
 
 ## Open issues

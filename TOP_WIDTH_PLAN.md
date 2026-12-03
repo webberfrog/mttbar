@@ -184,8 +184,9 @@ Each phase ends with a check before the next one starts.
 2. **Template builder.** Turn `_build_width_templates` into a step that writes the templates for the whole $\Gamma$
    grid, all regions and observables, with all $t\bar t$ processes reweighted and wider gen axes. Plots use the same
    function. *Implemented 2026-12-03 for the signal, one category and observable per run, checked on toys and on the
-   cached events (TOP_WIDTH_PROGRESS.md, "Step 2"); not yet run through law; `tt_dl` / `tt_fh` and the regions that
-   do not exist yet are still to do.*
+   cached events (TOP_WIDTH_PROGRESS.md, "Step 2"). The files are an output of the law task `cf.PlotWidthTemplates`
+   (`uic/tasks/width.py`) in columnflow's store; a first version ran through law for `incl`, `1e`, `1m`; `tt_dl` /
+   `tt_fh` and the regions that do not exist yet are still to do.*
 3. **Standalone fit** on the exported histograms: likelihood of section 2.5, scan of section 2.6. Checks: Asimov fit,
    closure at other $\Gamma$, pseudo-experiments for linearity and pulls.
 4. **Systematics**, in the order of ATLAS's Table 2 (JES, b-tag, JER, leptons first, using the columnflow shifts that
