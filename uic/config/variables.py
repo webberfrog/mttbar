@@ -9,6 +9,9 @@ import numpy as np
 import order as od
 
 from columnflow.columnar_util import EMPTY_FLOAT
+from columnflow.util import maybe_import
+
+ak = maybe_import("awkward")
 
 
 def add_variables(config: od.Config) -> None:
@@ -761,6 +764,29 @@ def add_variables(config: od.Config) -> None:
         binning=(4, 0, 4),
         x_discrete=True,
         x_title="Tagged jet origin: 0 b(lep), 1 b(had), 2 W, 3 none",
+    )
+
+    # Assignment purity of the jet paired with the lepton, with two extra facts folded into one discrete axis
+    # (uic.plotting.plot_functions_purity.plot_lep_jet_purity decodes it). MC only, needs the producers
+    # `default` (TopWidth.*) and `top_width_truth` (TopWidthTruth.*): --producers default,top_width_truth.
+    #   value = origin + 3 * (not reconstructible) * (origin > 0) + 7 * (jet paired with the lepton is b-tagged)
+    #   origin: 0 b(lep) [correct], 1 b(had), 2 quark of the hadronic W, 3 none of the four quarks nearby;
+    #   "not reconstructible": no jet within the matching radius of the gen b of the leptonic top, so origin 1-3
+    #   become 4-6 (an origin-0 jet is reconstructible by definition). Undefined origin (-1) stays -1 (underflow).
+    def lep_jet_origin_ext(events):
+        origin = events.TopWidth.lep_jet_origin
+        not_reco = ~events.TopWidthTruth.b_lep_reco
+        value = ak.where((origin > 0) & not_reco, origin + 3, origin)
+        value = ak.where(events.TopWidth.lep_jet_is_b, value + 7, value)
+        return ak.where(origin < 0, -1, value)
+
+    config.add_variable(
+        name="lep_jet_origin_ext",
+        expression=lep_jet_origin_ext,
+        aux={"inputs": {"TopWidth.lep_jet_origin", "TopWidth.lep_jet_is_b", "TopWidthTruth.b_lep_reco"}},
+        binning=(14, 0, 14),
+        x_discrete=True,
+        x_title="Leptonic jet origin (extended code)",
     )
 
 

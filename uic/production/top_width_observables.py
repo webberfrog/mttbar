@@ -16,6 +16,7 @@ from columnflow.util import maybe_import
 from columnflow.columnar_util import set_ak_column, EMPTY_FLOAT
 
 from mtt.production.util import lv_mass  # PtEtaPhiM Lorentz vectors with coffea behaviour attached
+from mtt.production.ttbar_gen import ttbar_gen  # same object the `uic` producer runs
 from uic.production.reco_jets import reco_jets, RECO_JETS_USES
 
 ak = maybe_import("awkward")
@@ -196,3 +197,46 @@ def top_width_observables_init(self: Producer) -> None:
     if hasattr(self, "dataset_inst") and self.dataset_inst.is_mc:
         self.uses |= {_lep_jet_origin, _gen_top_masses}
         self.produces |= {_lep_jet_origin, _gen_top_masses}
+
+
+@producer(
+    uses=RECO_JETS_USES | {ttbar_gen, "GenPart.{pt,eta,phi,mass}"},
+    produces={"TopWidthTruth.b_lep_reco", "TopWidthTruth.b_lep_jet_dr"},
+    mc_only=True,
+)
+def top_width_truth(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
+    """
+    Whether the b-quark of the leptonic top can be reconstructed at all: the distance to the closest jet of the
+    list used by the ttbar reconstruction (`reco_jets`). MC only, and independent of the chi2 assignment, so it
+    does not need the `uic` producer and can be run on its own (`cf.ProduceColumns --producer top_width_truth`),
+    then combined with the columns of `default`: `--producers default,top_width_truth`.
+
+    - `TopWidthTruth.b_lep_jet_dr`: DeltaR between the gen b of the leptonic top and the closest jet,
+      EMPTY_FLOAT if there is none, no jet, or the event is not semileptonic at gen level.
+    - `TopWidthTruth.b_lep_reco`: True if that distance is below `MAX_DR_ORIGIN`, the same matching radius as
+      `TopWidth.lep_jet_origin`. This is the denominator of the "reconstructible" assignment purity (the jet
+      paired with the lepton can only be the right b if such a jet exists).
+
+    `GenTTbar.*` is recomputed here for the lookup but not written; the columns live in their own record
+    `TopWidthTruth`, so that they cannot clash with `TopWidth.*` of `default` when both are read together.
+    """
+    events = self[ttbar_gen](events, **kwargs)
+
+    gen = lv_mass(events.GenPart)
+    gen_ttbar = events.GenTTbar
+
+    # the top with two W-daughter quarks is the hadronic one (same as in `_lep_jet_origin`)
+    top1_is_had = ak.num(gen_ttbar.q_1, axis=1) == 2
+    idx_b1, idx_b2 = ak.firsts(gen_ttbar.b_1), ak.firsts(gen_ttbar.b_2)
+    b_lep = ak.firsts(gen[ak.singletons(ak.where(top1_is_had, idx_b2, idx_b1))])
+
+    jet = lv_mass(reco_jets(events, self.config_inst.x.ttbar_reco_settings))
+    dr = ak.fill_none(ak.min(jet.delta_r(b_lep), axis=1), EMPTY_FLOAT)
+
+    is_semileptonic = ak.fill_none(gen_ttbar.is_semileptonic, False)
+    dr = ak.where(is_semileptonic, dr, EMPTY_FLOAT)
+    reco = (dr >= 0.0) & (dr < MAX_DR_ORIGIN)  # EMPTY_FLOAT is negative
+
+    events = set_ak_column(events, "TopWidthTruth.b_lep_jet_dr", dr, value_type=np.float32)
+    events = set_ak_column(events, "TopWidthTruth.b_lep_reco", reco, value_type=np.bool_)
+    return events

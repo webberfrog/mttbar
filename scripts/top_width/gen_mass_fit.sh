@@ -15,25 +15,30 @@
 : "${MTT_BASE:?run 'source setup.sh dev' first}"
 export LAW_CONFIG_FILE="$MTT_BASE/uic_law.cfg"
 
-# the text file the tables are also written to (the same tables are logged by the plot task)
+# The text file the tables are also written to (the same tables are logged by the plot task). The plot function
+# appends the variable name, so this gives gen_mass_fit_tables_gen_mt_wide.txt and ..._gen_mtbar_wide.txt.
 table_file="${TABLE_FILE:-$MTT_BASE/gen_mass_fit_tables.txt}"
 
-# One plot per variable: the top (gen_mt_wide) and the antitop (gen_mtbar_wide).
+# One law call per variable (top: gen_mt_wide, antitop: gen_mtbar_wide). Do not pass both to one call: columnflow
+# keeps the variables in a set, so the order can differ between the processes that run the branches, and one branch
+# may plot the same variable twice while the other is never plotted.
 # Settings (--general-settings): fit_window=lo;hi (default: nominal mass +- 15 GeV), relativistic=True|False
 # (which form is drawn; both are tabulated), plot_rebin=5 (drawing only), table_file=<path>.
-law run cf.PlotVariables1D \
-    --version tw_v1 \
-    --config run3_mtt_2024_nano_v15_limited_new \
-    --datasets tt_sl_powheg \
-    --processes tt_sl \
-    --categories incl \
-    --calibrators skip_jecunc --selector default --reducer default \
-    --producers default \
-    --hist-producer all_weights \
-    --variables gen_mt_wide,gen_mtbar_wide \
-    --plot-function uic.plotting.plot_functions_genmass.plot_gen_mass_fit \
-    --general-settings "table_file=$table_file" \
-    --cms-label wip \
-    --file-types png
-# Note: with two variables both plots write to the same table_file; the second overwrites the first.
-# Run the variables one after the other with different TABLE_FILE values to keep both.
+# `--remove-output 0,a,y` redoes only the plots and tables (the histograms stay cached).
+for variable in gen_mt_wide gen_mtbar_wide; do
+    law run cf.PlotVariables1D \
+        --version tw_v1 \
+        --config run3_mtt_2024_nano_v15_limited_new \
+        --datasets tt_sl_powheg \
+        --processes tt_sl \
+        --categories incl \
+        --calibrators skip_jecunc --selector default --reducer default \
+        --producers default \
+        --hist-producer all_weights \
+        --variables "$variable" \
+        --plot-function uic.plotting.plot_functions_genmass.plot_gen_mass_fit \
+        --general-settings "table_file=$table_file" \
+        --cms-label wip \
+        --file-types png \
+        --remove-output 0,a,y
+done

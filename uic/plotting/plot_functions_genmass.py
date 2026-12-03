@@ -33,6 +33,8 @@ from __future__ import annotations
 
 __all__ = []
 
+import os
+
 import law
 
 from columnflow.util import maybe_import
@@ -243,7 +245,8 @@ def plot_gen_mass_fit(
     - `fit_window`: mass range of the headline fit, default: nominal mass +- 15 GeV
     - `relativistic`: Breit-Wigner form that is drawn, default True (both are fitted and tabulated)
     - `plot_rebin`: merge this many bins for the drawing only, the fits use the full binning (default 5)
-    - `table_file`: also write the tables to this text file
+    - `table_file`: also write the tables to a text file. The variable name is appended to the file name
+      (`tables.txt` becomes `tables_gen_mt_wide.txt`), so that several variables do not overwrite each other
     """
     variable_inst = variable_insts[0]
     settings = config_inst.x.ttbar_reco_settings
@@ -357,7 +360,9 @@ def plot_gen_mass_fit(
     text = "\n\n".join(tables)
     logger.info(f"gen mass check for {variable_inst.name}, category {category_inst.name}:\n\n{text}\n")
     if table_file:
-        with open(table_file, "w") as f_out:
+        # one file per plotted variable: the variable name is appended to the file name, before the extension
+        root, ext = os.path.splitext(str(table_file))
+        with open(f"{root}_{variable_inst.name}{ext}", "w") as f_out:
             f_out.write(text + "\n")
 
     #
