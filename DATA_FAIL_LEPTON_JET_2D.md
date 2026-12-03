@@ -6,7 +6,7 @@ Status: planned 2026-11-03. **Implemented 2026-11-04 (config + selector + catego
 
 Deviations from the plan as first written:
 - `pt_regime` is already in `cfg.x.keep_columns` (`uic_config.py`, `cf.ReduceEvents`), so no `keep_columns` change was needed.
-- The `pt_high` combinations are made by a **second** `create_category_combinations` call in `add_categories_selection` (groups lepton, n_top_tags, pt_regime). Adding `pt_regime` to the existing call replaced `1m__0t`, `1e__1t`, ... (the default categories) by their `pt_high` versions, because an incomplete group is required in every combination it takes part in. Resulting names: `pt_high`, `0t__pt_high`, `1t__pt_high`, `1m__0t__pt_high`, `1m__1t__pt_high`, `1e__0t__pt_high`, `1e__1t__pt_high` (no `1m__pt_high`, no jet-count versions). Id of `pt_high` is 50000.
+- The `pt_high` combinations are made by a **second** `create_category_combinations` call in `add_categories_selection` (groups lepton, n_top_tags, pt_regime). Adding `pt_regime` to the existing call replaced `1m__0t`, `1e__1t`, ... (the default categories) by their `pt_high` versions, because an incomplete group is required in every combination it takes part in. Resulting names: `pt_high`, `0t__pt_high`, `1t__pt_high`, `1m__0t__pt_high`, `1m__1t__pt_high`, `1e__0t__pt_high`, `1e__1t__pt_high` (no `1m__pt_high`, no jet-count versions). Id of `pt_high` is 10_000_000 (it was 50000 until 2026-12-03, which is reserved for the commented-out `1b` category); the combinations are 10_000_010 to 10_000_022. Anything produced with the old id needs `category_ids` rerun with a new `--version`.
 - Dataset names are `data_fail_lepton_jet_2d_mu_<era>` (era `c`..`i`).
 
 ## Context

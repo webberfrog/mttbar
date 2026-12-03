@@ -1,0 +1,187 @@
+# Top-quark width measurement: plan
+
+Status as of 2026-12-03, branch `lauti` (includes `top_width`). This is the plan for the template method of
+ATLAS, Eur. Phys. J. C 78 (2018) 129 ([ATLAS_top_width_measurement_2018.pdf](ATLAS_top_width_measurement_2018.pdf)).
+What is already implemented and measured is in [TOP_WIDTH_PROGRESS.md](TOP_WIDTH_PROGRESS.md); this file is the
+method, the histograms we need and the order of work.
+
+The formulas use LaTeX (rendered by the VS Code Markdown preview and by GitHub).
+
+## 1. Idea
+
+The top width $\Gamma_t$ is the width of the Breit-Wigner distribution of the top mass. A larger $\Gamma_t$ puts more
+events in the tails of that distribution, which changes the shape of reco-level observables slightly. We cannot simulate
+every width, so one $t\bar{t}$ sample, generated with width $\Gamma_0$, is **reweighted event by event** to other
+hypotheses. The reco-level histograms of the reweighted events are the **templates**. A binned likelihood fit then finds
+the $\Gamma_t$ whose template (plus backgrounds) describes the data best.
+
+The first observable is $m_{\ell b}$, the invariant mass of the lepton and the b-jet of the leptonic top. The second,
+$\Delta R_{\min}(j_b, j_l)$, adds sensitivity from the hadronic side. ATLAS found that an $m_{\ell b}$-only fit
+increases the total uncertainty by about 0.3 GeV, so $m_{\ell b}$ alone is a sensible first milestone.
+
+The weight is computed from **gen-level (parton-level) quantities**; the **reco-level** quantity of the same event
+is what is histogrammed. Data only has reco quantities, so the fit is always at reco level.
+
+## 2. The math
+
+### 2.1 Breit-Wigner density
+
+With pole mass $M$ and width $\Gamma$ (the code uses the relativistic form by default, `relativistic=True`):
+
+$$
+f_\mathrm{rel}(m;\Gamma) = \frac{2m}{\pi}\,\frac{M\Gamma}{(m^2 - M^2)^2 + (M\Gamma)^2},
+\qquad
+f_\mathrm{nr}(m;\Gamma) = \frac{\Gamma}{2\pi}\,\frac{1}{(m - M)^2 + \Gamma^2/4}.
+$$
+
+Both integrate to 1 over $m$.
+
+### 2.2 Event weight
+
+Event $e$ has gen top mass $m_{t,e}$ and gen antitop mass $m_{\bar t,e}$. The sample was generated with width
+$\Gamma_0$. The top and the antitop are treated as independent, so the weight is a product of two ratios:
+
+$$
+w_e(\Gamma) = \frac{f(m_{t,e};\Gamma)\, f(m_{\bar t,e};\Gamma)}{f(m_{t,e};\Gamma_0)\, f(m_{\bar t,e};\Gamma_0)} .
+$$
+
+### 2.3 Template
+
+For hypothesis $\Gamma$, reco bin $i$, reco observable $x_e$ (here $m_{\ell b}$) and the usual event weight $W_e$
+(luminosity, cross section, scale factors):
+
+$$
+T_i(\Gamma) = \sum_e W_e \, w_e(\Gamma)\, \mathbb{1}\!\left[x_e \in \mathrm{bin}\ i\right].
+$$
+
+For $\Gamma = \Gamma_0$ all $w_e = 1$ and $T_i$ is the plain MC histogram.
+
+### 2.4 The same from a 3D histogram
+
+`cf.CreateHistograms` fills one weight per variable, so the weights for many $\Gamma$ cannot be filled at once.
+Instead, fill $N_{jki}$ = (gen $m_t$ bin $j$, gen $m_{\bar t}$ bin $k$, reco bin $i$) once, and apply the weights
+afterwards. In each gen bin the weight is the expected ratio over the bin, i.e. the ratio of bin integrals (for events
+distributed as $f(m;\Gamma_0)$ inside the bin):
+
+$$
+\bar w_j(\Gamma) = \frac{\int_{\mathrm{bin}\,j} f(m;\Gamma)\,\mathrm{d}m}{\int_{\mathrm{bin}\,j} f(m;\Gamma_0)\,\mathrm{d}m},
+\qquad
+T_i(\Gamma) = \sum_{j,k} \bar w_j(\Gamma)\,\bar w_k(\Gamma)\, N_{jki},
+\qquad
+\mathrm{Var}\,[T_i] = \sum_{j,k} \bar w_j^2\,\bar w_k^2\,\mathrm{Var}\,[N_{jki}].
+$$
+
+This is `_build_width_templates` in [uic/plotting/plot_functions_width.py](uic/plotting/plot_functions_width.py); the
+bin integrals are approximated with `N_SUB = 16` sub-points per bin. Events outside the gen axes (or without a gen top)
+keep weight 1, which is wrong in the Breit-Wigner tails for large $\Gamma$.
+
+### 2.5 Prediction and likelihood
+
+The signal normalisation $\nu_s$ floats; each background $b$ has yield $n_b$ and a shape $B_{b,i}$ that does not depend
+on $\Gamma$:
+
+$$
+n_i(\Gamma) = \nu_s\, T_i(\Gamma) + \sum_b n_b\, \frac{B_{b,i}}{\sum_{i'} B_{b,i'}} .
+$$
+
+With data counts $d_i$, expected background yields $\hat n_b$ and their uncertainties $\sigma_b$ (the paper's Eq. 2):
+
+$$
+\mathcal{L}(\Gamma;\nu_s,\{n_b\}) = \prod_i \mathrm{Poisson}\!\left(d_i \mid n_i(\Gamma)\right)\;
+\prod_b \mathrm{Gauss}\!\left(n_b \mid \hat n_b, \sigma_b\right).
+$$
+
+For several regions and both observables, the Poisson product runs over all their bins. The background parameters
+are shared between regions as in the paper (one per background, except multijet, which has one per region).
+
+### 2.6 Scan and result
+
+For every $\Gamma$ in the grid, minimise over the nuisance parameters:
+
+$$
+q(\Gamma) = -2 \ln \mathcal{L}\!\left(\Gamma;\hat{\hat{\nu}}_s(\Gamma),\{\hat{\hat{n}}_b(\Gamma)\}\right).
+$$
+
+Fit a parabola to $q(\Gamma)$ around its minimum. The minimum is the measured $\hat\Gamma$, and the statistical
+uncertainty $\sigma_\Gamma$ is where $q$ rises by 1:
+
+$$
+q(\Gamma) \approx q_\mathrm{min} + \frac{(\Gamma - \hat\Gamma)^2}{\sigma_\Gamma^2}.
+$$
+
+ATLAS grid: $\Gamma$ from 0.1 to 5.0 GeV in steps of 0.1 GeV, plus 0.01, 6, 7 and 8 GeV and the nominal 1.33 GeV
+(55 templates). The top mass is fixed to 172.5 GeV; a shift of 0.5 GeV in $m_t$ moves $\hat\Gamma$ by up to about
+0.2 GeV.
+
+## 3. Histograms to produce
+
+For each analysis region and each observable ($m_{\ell b}$ first):
+
+| Histogram | Axes | Used for |
+|---|---|---|
+| Data | reco observable | $d_i$ |
+| Signal ($t\bar t$ processes) | gen $m_t$, gen $m_{\bar t}$, reco observable (3D) | all templates $T_i(\Gamma)$, built afterwards |
+| Backgrounds (single top, W+jets, Z+jets, diboson, QCD) | reco observable | $B_{b,i}$, no $\Gamma$ dependence |
+
+The ATLAS regions are $e/\mu$ × (1 b-tag, $\geq 2$ b-tags) × (all jets $|\eta| \leq 1$, at least one jet $|\eta| > 1$),
+i.e. 8 regions. QCD is data-driven (here: `data_fail_lepton_jet_2d`). All $t\bar t$ processes (`tt_sl`, `tt_dl`,
+`tt_fh`) should be reweighted, not only `tt_sl`. For systematics, each histogram is also needed per shifted variation.
+
+## 4. What the ATLAS analysis does that we do not do yet
+
+| ATLAS | Here |
+|---|---|
+| KLFitter jet assignment with b-tagging in the event probability; leptonic b correct in 65 % (1 b-tag) / 75 % ($\geq 2$ b-tags) | chi2 on masses only; only 50.8 % of the lepton-paired jets are b-tagged |
+| Cut $\ln L > -50$ (fully correct events 13 % → 23 %) | none; `chi2pass` is the closest analogue |
+| 8 regions | only e/mu |
+| 55 templates | one-$\Gamma$ reweighting, plotted only |
+| Pseudo-experiments for linearity and pulls | none |
+| Systematics: JES, b-tag, ME generator, JER, colour reconnection, ... | none |
+
+## 5. Known issues to resolve first
+
+1. **Sample $m_t$ and $\Gamma_0$ are unverified.** 172.5 GeV and 1.33 GeV are copied from ATLAS. Fit a Breit-Wigner to
+   `TopWidth.gen_mt` before building templates. Pythia decays the tops with its own mass limits, so the gen-mass
+   distribution may be truncated or have a different width.
+2. **Gen-mass axes (150-195 GeV) are too narrow for large $\Gamma$.** The Breit-Wigner tails of widths up to 8 GeV
+   reach beyond them, and those events get weight 1. Widen the axes, or use non-uniform binning.
+3. **Category IDs collided (fixed 2026-12-03).** The commented-out `1b` / `2b` in `uic/config/categories.py` use IDs
+   50000 / 60000, and `pt_high` also used 50000. `pt_high` moved to 10_000_000; `1b` / `2b` keep 50000 / 60000. The
+   list of IDs in use is in the docstring of `uic/config/categories.py`.
+4. **Assignment purity** (see TOP_WIDTH_PROGRESS.md, open issues 1 and 2). The variables `lep_jet_origin` and
+   `lep_jet_origin_btagged` already exist, so the measurement only needs to be run.
+5. **No alternative-width sample.** From the cmsdb 2024 campaign file names, there is no top-width or top-mass variation
+   for lepton+jets, so ATLAS's validation against a $\Gamma = 3$ GeV sample cannot be repeated exactly. Validate with
+   toys and with direct per-event weighting on a subset.
+6. **Fit tools.** The setup's base Python has numpy only. Whether scipy or iminuit are available in the columnar
+   sandbox has not been checked.
+7. **The two docs differ on the weight design.** "Next steps" item 3 in TOP_WIDTH_PROGRESS.md proposes a per-$\Gamma$
+   weight producer; the code uses the 3D-histogram design of section 2.4. This plan follows the code.
+
+## 6. Order of work
+
+Each phase ends with a check before the next one starts.
+
+0. **Validate inputs.** Gen-mass Breit-Wigner fit ($m_t$, $\Gamma_0$, truncation); assignment purity; review the
+   `dr_min_bl` plot.
+1. **Assignment and regions.** Depending on the purity, require `lep_jet_is_b` or add an optional b-tag term to the
+   assignment (it must not change the default combinatorics, which Alex's observables use). Add the categories 1b /
+   $\geq 2$b (IDs 50000 / 60000 are reserved for them) and the jet $|\eta|$ regions (ID range still to be chosen), and a
+   quality cut.
+2. **Template builder.** Turn `_build_width_templates` into a step that writes the templates for the whole $\Gamma$
+   grid, all regions and observables, with all $t\bar t$ processes reweighted and wider gen axes. Plots use the same
+   function.
+3. **Standalone fit** on the exported histograms: likelihood of section 2.5, scan of section 2.6. Checks: Asimov fit,
+   closure at other $\Gamma$, pseudo-experiments for linearity and pulls.
+4. **Systematics**, in the order of ATLAS's Table 2 (JES, b-tag, JER, leptons first, using the columnflow shifts that
+   exist); generator-level ones only if samples exist.
+5. **Data.** Data-driven QCD, blinding policy, then the data fit.
+
+A combine / `cf.CreateDatacards` fit comes last; a standalone scan is easier to debug while the templates are still
+changing.
+
+## 7. Open decisions
+
+1. First milestone: Asimov fit on MC with $m_{\ell b}$ only (recommended), or both observables from the start?
+2. Fit tool: standalone Python now, combine later (recommended)?
+3. Assignment: decide after the purity measurement, or add the b-tag-aware option directly?

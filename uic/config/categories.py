@@ -32,6 +32,22 @@ This scheme encodes child/parent relations into the ID, making it easy
 to check if categories overlap or are categories of each other. When applied
 to a set of leaf categories, the sum of the category IDs is the ID of the
 parent category.
+
+For this to work, every category group needs IDs that no other group uses, otherwise
+sums of IDs from different groups can coincide. IDs currently in use or reserved:
+
+    1, 2                      channel (1e, 1m)
+    10, 20                    top-tag (0t, 1t)
+    100, 200                  chi2 (chi2pass, chi2fail)
+    1000 ... 4000             cos(theta*) bins
+    10000 ... 40000           number of jets (0j ... 3j)
+    50000, 60000              1b, 2b (commented out below, not defined yet)
+    100000 ... 9_900_000      DNN categories, one per ML node (kwargs_fn_dnn adds the parent ID)
+    10_000_000                pt_high (only combined with channel and top-tag)
+    100_000_001 ...           entanglement regions (standalone, overlapping, not combined)
+    200_000_000               nosel (standalone, not combined)
+
+Before adding a category group, take the next free range from this list and add it here.
 """
 
 import law
@@ -108,9 +124,10 @@ def add_categories_selection(config: od.Config) -> None:
     )
 
     # high-pt lepton regime (the only one the lepton-jet 2D cut applies to)
+    # ID outside the 7-digit scheme (1b / 2b below are reserved at 50000 / 60000, DNN categories use the digits above)
     config.add_category(
         name="pt_high",
-        id=50000,
+        id=10_000_000,
         selection="sel_pt_high",
         label=r"high $p_{T}$",
     )

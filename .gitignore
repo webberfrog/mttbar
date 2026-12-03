@@ -37,3 +37,4 @@ data
 .setups
 workflow_scripts/*
 luigi-server*
+.idea
