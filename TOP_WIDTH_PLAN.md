@@ -185,8 +185,8 @@ Each phase ends with a check before the next one starts.
    grid, all regions and observables, with all $t\bar t$ processes reweighted and wider gen axes. Plots use the same
    function. *Implemented 2026-12-03 for the signal, one category and observable per run, checked on toys and on the
    cached events (TOP_WIDTH_PROGRESS.md, "Step 2"). The files are an output of the law task `cf.PlotWidthTemplates`
-   (`uic/tasks/width.py`) in columnflow's store; a first version ran through law for `incl`, `1e`, `1m`; `tt_dl` /
-   `tt_fh` and the regions that do not exist yet are still to do.*
+   (`uic/tasks/width.py`) in columnflow's store; it ran through law on 2026-12-03 for `incl`, `1e`, `1m` with `mlb` and
+   `mlb_btagged`; `tt_dl` / `tt_fh` and the regions that do not exist yet are still to do.*
 3. **Standalone fit** on the exported histograms: likelihood of section 2.5, scan of section 2.6. Two stages:
    - **3a, proof of concept on the limited sample, signal only.** The Poisson likelihood without backgrounds, with the
      signal normalisation profiled out (it has a closed form), the scan in $\Gamma$ and the interval from
@@ -215,7 +215,55 @@ changing.
 
 ## 7. Open decisions
 
-1. First milestone: Asimov fit on MC with $m_{\ell b}$ only (recommended), or both observables from the start?
-2. Fit tool: standalone Python now, combine later (recommended)?
+1. ~~First milestone: Asimov fit on MC with $m_{\ell b}$ only, or both observables from the start?~~ Decided: $m_{\ell b}$
+   only, signal only (step 3a, done 2026-12-03). The second observable is parked with step 0c.
+2. ~~Fit tool: standalone Python now, combine later?~~ Decided: standalone Python (`uic/fit/width_fit.py`).
 3. Assignment: measured (step 0b). Improving it with a b-tag-aware assignment is deferred (2026-12-03). Still open:
    require `lep_jet_is_b` for the templates or not (it keeps 50 % of the events at 69 % purity).
+
+## 8. Where to pick up (end of 2026-12-03)
+
+**State.** Steps 0a, 0b, 2 and 3a are done and written up in TOP_WIDTH_PROGRESS.md. The branch `lauti` is committed up to
+`e855139`. Uncommitted at the end of the session: the two docs, `uic/plotting/plot_functions_width.py` (plot options
+`errors` and `ratio_range`), `uic/fit/` and `scripts/top_width/width_fit.py`. `mttbar2` is the second checkout for long
+runs (it shares the store `../mtt_store`); pull before using new code there.
+
+**Numbers worth remembering** (2-file sample, details in TOP_WIDTH_PROGRESS.md):
+
+- the sample has $M = 172.49$ GeV and $\Gamma_0 = 1.325 \pm 0.006$ GeV, and is truncated above about 244 GeV and thin
+  below 100 GeV;
+- the paired jet is the right b in 38 % ($\geq 1$ b-tag) / 51 % ($\geq 2$) of the events, 69 % if it must be b-tagged (50 % of
+  the events kept);
+- expected statistical error of the data on $\Gamma$ at 1.33 GeV: 0.023 GeV for `mlb`, 0.028 GeV for `mlb_btagged`;
+  the statistics of the templates (2 files) spread the fit by about 0.19 GeV, and bias it by +0.02 GeV.
+
+**Next, roughly in this order:**
+
+1. Commit the work above.
+2. Decide whether the templates require `lep_jet_is_b` (open decision 3 above); the fit scripts compare both.
+3. Prepare 3b:
+   1. columns for the backgrounds and the data: `cf.ProduceColumns --producer default` (runs `uic`, the slow and memory-heavy
+      chain) on single top, W+jets, Z+jets, diboson, the datasets of the data-driven QCD (`data_fail_lepton_jet_2d`) and
+      the data, so that `TopWidth.mlb*` exist for them;
+   2. a 1D exporter, analogous to `cf.PlotWidthTemplates`, that saves backgrounds and data per category and observable;
+   3. the regions: categories `1b` / `2b` (IDs 50000 / 60000; the selectors `sel_1b` / `sel_2b` are commented out in
+      `uic/selection/categories.py`), jet $|\eta|$ regions (ID range still to choose, see the docstring of
+      `uic/config/categories.py`), and a quality cut;
+   4. extend `uic/fit/width_fit.py`: background shapes with Gaussian-constrained normalisations (Eq. 2 of the paper),
+      several regions, nuisance parameters;
+   5. `tt_dl` / `tt_fh`: columns, then `signal_process=tt_sl;tt_dl;tt_fh`.
+4. The full dataset: config `run3_mtt_2024_nano_v15_new` instead of the `_limited_` one, for the templates and the fit
+   (at least 1000 toys); recheck the bias under template fluctuations, the truncation and the low-mass tail.
+5. Parked: the second observable (step 0c, `dr_min_bl`), a b-tag-aware assignment (Alex's SPANet, no trained model found),
+   the systematic uncertainties (JES, b-tag, ... in the order of the paper's Table 2).
+
+**Things that cost time this session:**
+
+- columnflow keeps lists of variables and categories in sets, so their order differs between processes: give **one
+  variable and one category per `law run`** (`mlb_templates.sh` and `mlb_plot.sh` are not converted yet);
+- the base Python after `source setup.sh` has no scipy or matplotlib: run scripts with the sandbox Python,
+  `$CF_VENV_BASE/venv_columnar_dev_*/bin/python`;
+- `--general-settings` and the plot options are not part of a task's output name, so redoing a plot with other options needs
+  `--remove-output 0,a,y`; `--file-types` is part of it;
+- after a pull that brings a new task module, `law index --verbose` is needed once;
+- AGENTS.md does not mention the set-order problem, `uic/fit/`, `uic/tasks/width.py` or the `top_width_*` producers yet.

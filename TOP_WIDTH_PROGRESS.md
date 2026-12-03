@@ -284,11 +284,15 @@ What the log table shows: the effective statistics of a template shrinks away fr
 templates are known only to a few percent per bin (the template statistical uncertainty of the ATLAS paper).
 
 Not done: `tt_dl` and `tt_fh` are not reweighted yet (their gen columns have to be produced first; pass
-`signal_process=tt_sl;tt_dl;tt_fh`), only the nominal shift, only the regions that exist (`incl`, `1e`, `1m`), and a run
-of the task `cf.PlotWidthTemplates` itself (the earlier script version, which wrote the files through a plot-function
-setting, ran for all six category / observable combinations, in about 14 minutes, and made the merged histograms the task
-reuses). [scripts/top_width/mlb_templates.sh](scripts/top_width/mlb_templates.sh)
-is superseded by `width_templates.sh` (it has the old 150-195 GeV axes and lists several categories and variables in one call).
+`signal_process=tt_sl;tt_dl;tt_fh`), only the nominal shift, and only the regions that exist (`incl`, `1e`, `1m`).
+The task `cf.PlotWidthTemplates` itself has run (2026-12-03, `width_templates.sh`, six calls in about 10 minutes, one sandbox
+entry each, after an earlier version of the script had made the merged histograms): the six `.npz` files and plots are in
+`mtt_store/new_analysis_mtt/cf.PlotWidthTemplates/.../tw_v1/`, and one more call (`1m`, `mlb_btagged`, `errors=False`,
+`ratio_range=0.95;1.05`, png and pdf) made the Figure-4-style plot; only that PNG has the new style, the other five PNGs
+have the default style with error bars. The `.npz` files do not depend on the plot options. See "Where to pick up" in
+TOP_WIDTH_PLAN.md for what comes next.
+[scripts/top_width/mlb_templates.sh](scripts/top_width/mlb_templates.sh) is superseded by `width_templates.sh` (it has the
+old 150-195 GeV axes and lists several categories and variables in one call).
 
 ## Step 3a: signal-only fit, proof of concept (2026-12-03)
 
