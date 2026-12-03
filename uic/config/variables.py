@@ -729,6 +729,18 @@ def add_variables(config: od.Config) -> None:
             x_title=rf"${label}^{{gen}}$",
         )
 
+    # same masses, wide range and fine bins (0.1 GeV), to check the Breit-Wigner shape and its tails
+    # (uic.plotting.plot_functions_genmass.plot_gen_mass_fit); not meant for the width templates
+    for name, label in (("gen_mt", r"m_{t}"), ("gen_mtbar", r"m_{\bar{t}}")):
+        config.add_variable(
+            name=f"{name}_wide",
+            expression=f"TopWidth.{name}",
+            null_value=EMPTY_FLOAT,
+            binning=(1500, 100., 250.),
+            unit="GeV",
+            x_title=rf"${label}^{{gen}}$",
+        )
+
     # MC only; assignment purity of the jet used for mlb, values documented in the producer
     # (the 1D plots do not show bin labels, so the axis title carries them; -1 = undefined, underflow)
     config.add_variable(

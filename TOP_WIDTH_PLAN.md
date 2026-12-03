@@ -153,8 +153,9 @@ i.e. 8 regions. QCD is data-driven (here: `data_fail_lepton_jet_2d`). All $t\bar
 5. **No alternative-width sample.** From the cmsdb 2024 campaign file names, there is no top-width or top-mass variation
    for lepton+jets, so ATLAS's validation against a $\Gamma = 3$ GeV sample cannot be repeated exactly. Validate with
    toys and with direct per-event weighting on a subset.
-6. **Fit tools.** The setup's base Python has numpy only. Whether scipy or iminuit are available in the columnar
-   sandbox has not been checked.
+6. **Fit tools.** The columnar sandbox (`venv_columnar`) has scipy 1.13.1, matplotlib, hist and mplhep, but no iminuit.
+   The setup's own Python has no scipy. Fits therefore use `scipy.optimize` and run inside the plot tasks (step 0a
+   does) or in the sandbox.
 7. **The two docs differ on the weight design.** "Next steps" item 3 in TOP_WIDTH_PROGRESS.md proposes a per-$\Gamma$
    weight producer; the code uses the 3D-histogram design of section 2.4. This plan follows the code.
 
