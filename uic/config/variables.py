@@ -744,6 +744,30 @@ def add_variables(config: od.Config) -> None:
             x_title=rf"${label}^{{gen}}$",
         )
 
+    # gen top and antitop masses for the width templates over the range the sample populates (step 0a: 100-244 GeV),
+    # with variable bin widths: fine in the peak, coarse in the tails. Used as the 3D variable
+    # `gen_mt_tmpl-gen_mtbar_tmpl-mlb_btagged` (or `-mlb`, `-dr_min_bl_btagged`) by
+    # uic.plotting.plot_functions_templates. The names start with `gen_`, which the template code uses to tell the gen
+    # axes from the reco axis. Events without a gen top (EMPTY_FLOAT) and the far tails fall into the flow bins.
+    #   100-150 GeV: 5 GeV, 150-160: 1 GeV, 160-170: 0.5 GeV, 170-175: 0.1 GeV, 175-185: 0.5 GeV, 185-195: 1 GeV,
+    #   195-250: 5 GeV  ->  131 bins. The 0.1 GeV peak cells keep the templates of narrow widths accurate: a gen cell
+    #   is given its average weight, which is only right if the Breit-Wigner is wider than the cell (checked on toys:
+    #   at Gamma = 0.2 GeV the largest bin deviation from exact per-event weights is 1.5 % with 0.5 GeV cells, 0.4 % with
+    #   0.1 GeV cells).
+    gen_mass_edges = np.round(np.concatenate([
+        np.arange(100., 150., 5.), np.arange(150., 160., 1.), np.arange(160., 170., 0.5), np.arange(170., 175., 0.1),
+        np.arange(175., 185., 0.5), np.arange(185., 195., 1.), np.arange(195., 250.1, 5.),
+    ]), 6)  # rounded to remove float noise like 170.20000000000002
+    for name, label in (("gen_mt", r"m_{t}"), ("gen_mtbar", r"m_{\bar{t}}")):
+        config.add_variable(
+            name=f"{name}_tmpl",
+            expression=f"TopWidth.{name}",
+            null_value=EMPTY_FLOAT,
+            binning=[float(edge) for edge in gen_mass_edges],
+            unit="GeV",
+            x_title=rf"${label}^{{gen}}$",
+        )
+
     # MC only; assignment purity of the jet used for mlb, values documented in the producer
     # (the 1D plots do not show bin labels, so the axis title carries them; -1 = undefined, underflow)
     config.add_variable(

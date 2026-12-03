@@ -39,6 +39,6 @@ for variable in gen_mt_wide gen_mtbar_wide; do
         --plot-function uic.plotting.plot_functions_genmass.plot_gen_mass_fit \
         --general-settings "table_file=$table_file" \
         --cms-label wip \
-        --file-types png \
-        --remove-output 0,a,y
+        --file-types png
+        # --remove-output 0,a,y
 done

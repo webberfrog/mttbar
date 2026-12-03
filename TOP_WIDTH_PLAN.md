@@ -131,7 +131,7 @@ i.e. 8 regions. QCD is data-driven (here: `data_fail_lepton_jet_2d`). All $t\bar
 
 | ATLAS | Here |
 |---|---|
-| KLFitter jet assignment with b-tagging in the event probability; leptonic b correct in 65 % (1 b-tag) / 75 % ($\geq 2$ b-tags) | chi2 on masses only; only 50.8 % of the lepton-paired jets are b-tagged |
+| KLFitter jet assignment with b-tagging in the event probability; leptonic b correct in 65 % (1 b-tag) / 75 % ($\geq 2$ b-tags) | chi2 on masses only; the leptonic b is right in 38 % ($\geq 1$ b-tag) / 51 % ($\geq 2$ b-tags) of the events, 69 % / 74 % if the paired jet is required to be b-tagged (step 0b) |
 | Cut $\ln L > -50$ (fully correct events 13 % → 23 %) | none; `chi2pass` is the closest analogue |
 | 8 regions | only e/mu |
 | 55 templates | one-$\Gamma$ reweighting, plotted only |
@@ -140,16 +140,27 @@ i.e. 8 regions. QCD is data-driven (here: `data_fail_lepton_jet_2d`). All $t\bar
 
 ## 5. Known issues to resolve first
 
-1. **Sample $m_t$ and $\Gamma_0$ are unverified.** 172.5 GeV and 1.33 GeV are copied from ATLAS. Fit a Breit-Wigner to
-   `TopWidth.gen_mt` before building templates. Pythia decays the tops with its own mass limits, so the gen-mass
-   distribution may be truncated or have a different width.
+1. ~~Sample $m_t$ and $\Gamma_0$ are unverified.~~ **Resolved 2026-12-03 (step 0a):** $M = 172.49$ GeV and
+   $\Gamma_0 = 1.325 \pm 0.006$ GeV, consistent with the assumed 172.5 and 1.33 GeV. Between about 100 and 244 GeV the
+   gen mass follows a Breit-Wigner (the low-mass tail is 1.2-1.7 times above it; with 2 files taken as Breit-Wigner
+   enough, to be revisited with more statistics). **Beyond that range the sample is truncated:** no events above
+   244 GeV where a Breit-Wigner predicts about 154 of 63,097, and a deficit below 100 GeV; the far off-shell tails of
+   large-width templates are therefore missing. Details in TOP_WIDTH_PROGRESS.md.
 2. **Gen-mass axes (150-195 GeV) are too narrow for large $\Gamma$.** The Breit-Wigner tails of widths up to 8 GeV
-   reach beyond them, and those events get weight 1. Widen the axes, or use non-uniform binning.
+   reach beyond them, and those events get weight 1. Step 0a measured 1.7 % of the events outside the axes (1.3 %
+   expected from the fit). **Done in step 2:** the template axes now cover 100-250 GeV with variable bins; 0.08 % of
+   the signal is outside them.
 3. **Category IDs collided (fixed 2026-12-03).** The commented-out `1b` / `2b` in `uic/config/categories.py` use IDs
    50000 / 60000, and `pt_high` also used 50000. `pt_high` moved to 10_000_000; `1b` / `2b` keep 50000 / 60000. The
    list of IDs in use is in the docstring of `uic/config/categories.py`.
-4. **Assignment purity** (see TOP_WIDTH_PROGRESS.md, open issues 1 and 2). The variables `lep_jet_origin` and
-   `lep_jet_origin_btagged` already exist, so the measurement only needs to be run.
+4. **Assignment purity: measured 2026-12-03 (step 0b), improving it is deferred.** The leptonic b is paired correctly in
+   38 % ($\geq 1$ b-tag) / 51 % ($\geq 2$) of the events, against 65 % / 75 % in ATLAS; requiring the paired jet to be
+   b-tagged gives 69 % / 74 % and keeps 50 % / 68 % of the events. Making the assignment b-tag aware is out of
+   scope for now (decided 2026-12-03); the default assignment stays as it is, and the `lep_jet_is_b` requirement
+   (`mlb_btagged`) remains available as an option. Existing b-tag use in the reconstruction (read in the code): the
+   chi2 assignment uses none; after it, `TTbar.bjet_lep_*` (Alex's `uic` producer) already is the paired jet if it is
+   b-tagged, i.e. the `lep_jet_is_b` requirement; Alex's SPANet (work in progress, no trained model found) is the only
+   b-tag-aware assignment. Details in TOP_WIDTH_PROGRESS.md.
 5. **No alternative-width sample.** From the cmsdb 2024 campaign file names, there is no top-width or top-mass variation
    for lepton+jets, so ATLAS's validation against a $\Gamma = 3$ GeV sample cannot be repeated exactly. Validate with
    toys and with direct per-event weighting on a subset.
@@ -164,14 +175,17 @@ i.e. 8 regions. QCD is data-driven (here: `data_fail_lepton_jet_2d`). All $t\bar
 Each phase ends with a check before the next one starts.
 
 0. **Validate inputs.** Gen-mass Breit-Wigner fit ($m_t$, $\Gamma_0$, truncation); assignment purity; review the
-   `dr_min_bl` plot.
-1. **Assignment and regions.** Depending on the purity, require `lep_jet_is_b` or add an optional b-tag term to the
-   assignment (it must not change the default combinatorics, which Alex's observables use). Add the categories 1b /
-   $\geq 2$b (IDs 50000 / 60000 are reserved for them) and the jet $|\eta|$ regions (ID range still to be chosen), and a
-   quality cut.
+   `dr_min_bl` plot. *Done 2026-12-03 for the first two (0a, 0b), results in TOP_WIDTH_PROGRESS.md; the `dr_min_bl`
+   review (0c) is parked while $m_{\ell b}$ goes first.*
+1. **Assignment and regions.** Whether to require `lep_jet_is_b` is still open. A b-tag-aware assignment (an optional
+   b-tag term that must not change the default combinatorics, which Alex's observables use) is **deferred**, not part of
+   the current work (Alex's SPANet, still work in progress, is the existing route). Add the categories 1b / $\geq 2$b (IDs 50000 / 60000 are reserved for them) and the jet
+   $|\eta|$ regions (ID range still to be chosen), and a quality cut.
 2. **Template builder.** Turn `_build_width_templates` into a step that writes the templates for the whole $\Gamma$
    grid, all regions and observables, with all $t\bar t$ processes reweighted and wider gen axes. Plots use the same
-   function.
+   function. *Implemented 2026-12-03 for the signal, one category and observable per run, checked on toys and on the
+   cached events (TOP_WIDTH_PROGRESS.md, "Step 2"); not yet run through law; `tt_dl` / `tt_fh` and the regions that
+   do not exist yet are still to do.*
 3. **Standalone fit** on the exported histograms: likelihood of section 2.5, scan of section 2.6. Checks: Asimov fit,
    closure at other $\Gamma$, pseudo-experiments for linearity and pulls.
 4. **Systematics**, in the order of ATLAS's Table 2 (JES, b-tag, JER, leptons first, using the columnflow shifts that
@@ -185,4 +199,5 @@ changing.
 
 1. First milestone: Asimov fit on MC with $m_{\ell b}$ only (recommended), or both observables from the start?
 2. Fit tool: standalone Python now, combine later (recommended)?
-3. Assignment: decide after the purity measurement, or add the b-tag-aware option directly?
+3. Assignment: measured (step 0b). Improving it with a b-tag-aware assignment is deferred (2026-12-03). Still open:
+   require `lep_jet_is_b` for the templates or not (it keeps 50 % of the events at 69 % purity).

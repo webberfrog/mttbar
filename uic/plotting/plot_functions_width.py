@@ -36,11 +36,9 @@ from columnflow.util import maybe_import
 from columnflow.plotting.plot_util import remove_residual_axis, prepare_style_config
 
 from uic.plotting.plot_functions_asymmetry import _values_variances, _with_contents, _split_hists
+from uic.plotting.plot_functions_genmass import _bin_probs
 
 np = maybe_import("numpy")
-
-# sub-points per gen bin used to average the Breit-Wigner densities
-N_SUB = 16
 
 
 #
@@ -62,15 +60,16 @@ def _bin_weights(axis, mass: float, width: float, width_0: float, relativistic: 
     """
     Per-bin weights (length `len(axis)`, no flow bins) of one gen mass axis: the expected ratio
     BW(m; width) / BW(m; width_0) over a bin, for masses distributed as BW(m; width_0), i.e. the ratio of the bin
-    integrals of the two densities (evaluated with `N_SUB` sub-points per bin).
+    integrals of the two densities.
+
+    The bin integrals are exact: the integral of a Breit-Wigner has a closed form (an arctan, see `_cdf` in
+    `uic.plotting.plot_functions_genmass`). An earlier version averaged the density at 16 points per bin, which fails
+    when the width is much smaller than the bin (the points step over the peak), e.g. 0.01 GeV in a 0.5 GeV bin.
     """
-    edges = axis.edges
-    lo, hi = edges[:-1], edges[1:]
-    frac = (np.arange(N_SUB) + 0.5) / N_SUB
-    m = lo[:, None] + (hi - lo)[:, None] * frac[None, :]  # (n_bins, N_SUB)
-    num = _bw_density(m, mass, width, relativistic).sum(axis=1)
-    den = _bw_density(m, mass, width_0, relativistic).sum(axis=1)
-    return num / den
+    # probability of each bin under the hypothesis `width` and under the width the sample was generated with
+    p_new = _bin_probs(axis.edges, mass, width, relativistic)
+    p_gen = _bin_probs(axis.edges, mass, width_0, relativistic)
+    return p_new / p_gen
 
 
 def _axes_by_level(h) -> tuple[int, int, int]:
