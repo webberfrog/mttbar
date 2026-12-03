@@ -187,19 +187,26 @@ all. Under `uic_law.cfg`, this is what resolves (tested by loading the modules u
 |---|---|---|
 | Analysis object | `mtt.config.run3.analysis_mtt_uic` | `uic.config.run3.analysis_mtt_uic` |
 | Config builder (imported by the analysis) | `mtt.config.run3.uic_mtt_config` | **`mtt`** on `lauti`; `uic.config.run3.uic_config` on `master` |
-| Producers `uic`, `add_prod_cats`, `ttbar` | `mtt.production.*` | **`mtt.production.*`** |
+| Producers `uic`, `add_prod_cats` | `mtt.production.*` | `uic.production.ttbar_reco_uic` on `top_width` (2026-11-11); **`mtt`** before |
+| Producer `ttbar` | `mtt.production.*` | **`mtt.production.*`** |
+| Producer `top_width_observables` | (not loaded) | `uic.production.top_width_observables` (`top_width` only) |
 | Producers `default`, `features` by name | `mtt.production.*` | `uic.production.*` |
 | Selector `default` | `mtt.selection.default` | `uic.selection.default` |
 
 Consequences:
 
-- On `lauti`, no `.py` file in `uic/` or `mtt/` imports `uic.*`, and all 63 `uic/` files are
+- On `lauti` (not `top_width`, see next point), no `.py` file in `uic/` or `mtt/` imports `uic.*`, and all 63 `uic/` files are
   byte-identical to their `mtt/` counterparts. `uic/config/` and `uic/plotting/` are therefore
   unused (a `--plot-function uic.plotting...` given explicitly would be the exception).
-- **`uic/production/ttbar_reco_uic.py` is imported by nothing, on `lauti` and on `master`.**
-  `uic/production/default.py` does `from mtt.production.ttbar_reco_uic import uic`, and `uic_law.cfg`
-  lists `uic.production.ttbar_reco`, which does not exist. To change the producer today, edit the
-  `mtt/` file, or repoint these imports first.
+- **`uic/production/ttbar_reco_uic.py` is imported by nothing on `lauti` and `master`**:
+  there `uic/production/default.py` does `from mtt.production.ttbar_reco_uic import uic`.
+  **On `top_width` (2026-11-11) that import points to `uic.production.ttbar_reco_uic`**, which is
+  then the only producer named `uic` loaded under `uic_law.cfg` (checked by loading the modules).
+  The two copies now differ: the `uic/` one builds its jet list with `uic.production.reco_jets.reco_jets`
+  (shared with `uic.production.top_width_observables`; `TTbar.jet_idxs_*` are positions in that list,
+  so resolve them only through that function), with the AK8 separation from
+  `ttbar_reco_settings.jet_topjet_min_dr`; the `mtt/` one still selects inline with a hardcoded 1.2.
+  `uic_law.cfg` still lists `uic.production.ttbar_reco`, which does not exist.
 - `uic.production.default` and `uic.selection.default` also import their parts from `mtt.*` by
   object. So `--producer default` runs `mtt`'s `features`, while `--producers features` resolves by
   name to `uic`'s. The two only stay the same while the files are identical.
@@ -260,6 +267,20 @@ why `--producers ...,uic,...` works although `law.cfg` does not list that module
    on a data event), 2025 support. Details in `../tt_semileptonic_2/MTTBAR_UPDATES.md`.
 7. Reported in `master`'s README, not checked here: `--local-scheduler False` does not work in the
    current setup; `--per-plot steps` does not work for cutflow plots.
+8. **`inf` / `NaN` in the helicity-basis columns** (found 2026-11-12, **not diagnosed, not fixed**).
+   In the `cf.ProduceColumns` output of the `uic` producer, the `n` and `r` components and the angles
+   built from them hold many non-finite values: `TTbar.{lepton,bjet}_{n,r}`, `TTbar.{top,atop}_{lepton,bjet}_{n,r}`,
+   `TTbar.cos_phi`, `TTbar.cos_phi_tilde`. In `tt_sl_powheg` (limited config, 63097 events) `TTbar.lepton_n` has
+   14992 `inf` and 39842 `NaN` (24% / 63%) and `TTbar.cos_phi` has 38596 `NaN` (61%); `data_mu_e` (724 events)
+   is similar. The `k` components are fine. It is the same in the old and the fused chain, so it is not
+   related to running the combinatorics once. A numpy `RuntimeWarning: divide by zero encountered in divide`
+   is printed once per `ProduceColumns` job, right after "merge resolved and boosted reconstructions".
+   First suspect: `(sign / sin_theta)` in `lv_nrk` (`uic/production/util.py:213-214`), but why `sin_theta`
+   would be 0 in 25-60% of events (|cos theta| = 1 is not physical) is unknown; a wrong beam vector or
+   boost upstream is more likely. Any mean over these columns (spin density matrix, D, polarisation) is
+   contaminated unless the `inf`/`NaN` events are masked; whether the plot functions mask them is unchecked.
+   To investigate: read-only script on the `tt_sl_powheg` `ProduceColumns` output, looking at `cos_theta`
+   and the intermediate vectors in the affected events.
 
 ---
 
@@ -308,6 +329,10 @@ Carried over from `tt_semileptonic_2`; they apply to any columnflow code here.
   for changes to an existing file (Read it first), Write for new files or full rewrites. If an
   edit is large or repetitive (many files), still use Edit/Write per file and say what changes.
   Bash is for reading, searching and running commands, not for writing file contents.
+- **Edit `uic/`, not `mtt/`** (Lautaro's rule). When a change could go in either, put it in `uic/`.
+  Ask Lautaro before changing anything in `mtt/`, even when the running code is the `mtt/` copy:
+  propose the `uic/` route first (e.g. repoint an import in `uic/` to the `uic/` copy), see the
+  "Which code actually runs" section above.
 - Reference code as `path:line`. Match the surrounding style; Alex's files use `#Alex add`
   comments and uneven blank lines, so do not "fix" style in unrelated hunks while merging.
 - Anything in calibration/selection needs a fresh `--version` and a rerun from
