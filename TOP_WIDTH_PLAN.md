@@ -187,8 +187,25 @@ Each phase ends with a check before the next one starts.
    cached events (TOP_WIDTH_PROGRESS.md, "Step 2"). The files are an output of the law task `cf.PlotWidthTemplates`
    (`uic/tasks/width.py`) in columnflow's store; a first version ran through law for `incl`, `1e`, `1m`; `tt_dl` /
    `tt_fh` and the regions that do not exist yet are still to do.*
-3. **Standalone fit** on the exported histograms: likelihood of section 2.5, scan of section 2.6. Checks: Asimov fit,
-   closure at other $\Gamma$, pseudo-experiments for linearity and pulls.
+3. **Standalone fit** on the exported histograms: likelihood of section 2.5, scan of section 2.6. Two stages:
+   - **3a, proof of concept on the limited sample, signal only.** The Poisson likelihood without backgrounds, with the
+     signal normalisation profiled out (it has a closed form), the scan in $\Gamma$ and the interval from
+     $\Delta q = 1$. The templates are interpolated in $\Gamma$ (a cubic spline per bin) because the expected
+     statistical error of the data at the full luminosity, about 0.02-0.03 GeV for $m_{\ell b}$ (Fisher estimate on the
+     first templates), is below the 0.1 GeV grid step, so a parabola through the grid points cannot work; the grid
+     itself stays the ATLAS grid. Checks: Asimov fit at $\Gamma$ values on and between the grid points, pseudo-experiments
+     for linearity and pulls with fluctuated data, fluctuated templates (as ATLAS did for the template statistical
+     uncertainty), and a comparison of `mlb` against `mlb_btagged`. It runs on the existing template files, with no new
+     law run. The limited statistics of the 2-file sample are not the point: the code is meant to be run unchanged on
+     the full dataset for the actual result. *Implemented 2026-12-03 ([uic/fit/width_fit.py](uic/fit/width_fit.py),
+     [scripts/top_width/width_fit.py](scripts/top_width/width_fit.py)); results in TOP_WIDTH_PROGRESS.md, "Step 3a".
+     With the 2-file templates the template statistics dominate the uncertainty (about 8 times the data statistical
+     error); a small bias of the fit under template fluctuations is to be rechecked with the full dataset.*
+   - **3b, the full measurement setup.** Backgrounds (single top, W+jets, Z+jets, diboson, data-driven QCD) as fixed
+     shapes with Gaussian-constrained normalisations (Eq. 2 of the paper), the data, and all regions fitted together
+     (e/$\mu$ × b-tag multiplicity × jet $|\eta|$), then the fit to data. Needs the columns of the background and data
+     datasets (`ProduceColumns` with `top_width_observables`), the regions that do not exist yet, and the templates from
+     the full dataset.
 4. **Systematics**, in the order of ATLAS's Table 2 (JES, b-tag, JER, leptons first, using the columnflow shifts that
    exist); generator-level ones only if samples exist.
 5. **Data.** Data-driven QCD, blinding policy, then the data fit.

@@ -254,6 +254,16 @@ it: law finds the task after `law index`, `--print-output` shows the `.npz` and 
 `cf.PlotWidthTemplates/.../tw_v1/`, `--print-status` shows only the plot step to run (the merged histograms of the first run
 are reused), and an instance of the task passes exactly its declared output path to the plot function.
 
+**Plot in the style of Figure 4 of the ATLAS paper.** The overlay of the templates (Gamma = 0.7, nominal, 3 GeV) with a ratio
+to the nominal one is the plot the task already makes. Two plot options bring it closer to the paper:
+`--general-settings "errors=False,ratio_range=0.95;1.05"` removes the MC error bars and sets the ratio axis to
+0.95-1.05 (`plot_width_templates` in [uic/plotting/plot_functions_width.py](uic/plotting/plot_functions_width.py)). The
+closest existing region to panel (a) (mu+jets, >= 2 b-tags, |eta| > 1) is category `1m` with the variable
+`gen_mt_tmpl-gen_mtbar_tmpl-mlb_btagged`; the b-tag multiplicity and |eta| categories do not exist yet. The bin-to-bin
+scatter of the ratio is the MC statistics of the 2-file sample (the shifted templates are weighted versions of the same
+events), and should shrink with the full dataset. The `--general-settings` are not part of the task's output name, so a
+second run with other options needs `--remove-output 0,a,y`.
+
 Checks done (outside law, in the columnar sandbox):
 
 - **Closure on toys:** a sample generated with Gamma_0 = 1.33 GeV, reweighted to 0.5, 1, 3, 5 and 8 GeV, against samples
@@ -279,6 +289,60 @@ of the task `cf.PlotWidthTemplates` itself (the earlier script version, which wr
 setting, ran for all six category / observable combinations, in about 14 minutes, and made the merged histograms the task
 reuses). [scripts/top_width/mlb_templates.sh](scripts/top_width/mlb_templates.sh)
 is superseded by `width_templates.sh` (it has the old 150-195 GeV axes and lists several categories and variables in one call).
+
+## Step 3a: signal-only fit, proof of concept (2026-12-03)
+
+A fit of the width to the templates, without backgrounds, as a proof of concept on the limited sample: the same code is
+meant to run unchanged on the full dataset. It needs only numpy and scipy and reads the template `.npz` files.
+
+| File | Content |
+|---|---|
+| [uic/fit/width_fit.py](uic/fit/width_fit.py) | `load_templates`, `TemplateModel` (cubic spline in Gamma per reco bin), `q_curve` / `fit_gamma` (the likelihood scan with the normalisation profiled out, interval from q = q_min + 1), `asimov_fit`, `toy_fits`, `leave_one_out` |
+| [scripts/top_width/width_fit.py](scripts/top_width/width_fit.py) | runs all checks on template files and prints the tables; `--output-dir` also writes plots; `--toys 0` skips the pseudo-experiments (the single Asimov fits and the interpolation check take about 35 s per file); usage in its docstring (run it in the columnar sandbox, `source uic_setup.sh` first) |
+
+How it works (explained in the docstrings): the prediction in a reco bin is nu * T_i(Gamma); for a Poisson likelihood the
+best normalisation nu is known in closed form (total data over total template), so q(Gamma) is a one-dimensional curve; its
+minimum is the width and the distance to q_min + 1 the uncertainty (asymmetric if the curve is). The templates exist only
+on the ATLAS grid (steps of 0.1 GeV), but the expected statistical error of the data at the luminosity of the templates is
+below that step, so the templates are interpolated in Gamma with a cubic spline per bin; the grid itself is unchanged.
+
+Results on the first template files (category `incl`, 2-file sample, 40 reco bins of `mlb`, 38 of `mlb_btagged`; the
+numbers are for the luminosity of the templates, 2.79 / 1.42 million events):
+
+- **Closure:** a fit of the prediction itself returns the true width to 1e-7 GeV for every width tried (0.7-3 GeV). A
+  synthetic template family with a known width dependence gives pulls of width 0.98 to 1.02 and the correct scaling of the
+  error with the number of events.
+- **Expected statistical error of the data** (Asimov), which agrees with an independent Fisher-information estimate made
+  before the fit existed (0.0234 / 0.0279 GeV at 1.33 GeV):
+
+| true Gamma [GeV] | `mlb` | `mlb_btagged` | ratio |
+|---|---|---|---|
+| 0.7 | 0.0092 | 0.0102 | 1.11 |
+| 1.0 | 0.0156 | 0.0180 | 1.15 |
+| 1.33 | 0.0231 | 0.0275 | 1.19 |
+| 2.0 | 0.0344 | 0.0405 | 1.18 |
+| 3.0 | 0.0393 | 0.0415 | 1.06 |
+
+  So requiring the paired jet to be b-tagged (half of the events) costs 6-19 % in the statistical error of the data, not
+  the 40 % that halving the events would give, because the retained events carry more information (the purity in step 0b
+  goes from 38 % to 69 %). This is the data statistics only, signal only: backgrounds and systematic uncertainties are
+  not in it, and they are where a requirement on the b-tag is expected to matter.
+- **Interpolation:** leaving one grid point out and fitting its exact template (the spline then bridges 0.2 GeV, twice the
+  real spacing) gives a bias below 0.02 sigma_stat for Gamma >= 0.7 GeV and 0.2 sigma_stat at 0.4 GeV.
+- **Pseudo-experiments, fluctuated data** (200 per width): mean pull between -0.11 and +0.06 (the statistical error of a
+  mean of 200 pulls is 0.07), pull width 1.00 to 1.12 (`mlb`) and 0.97 to 1.06 (`mlb_btagged`): the fit is unbiased and
+  its interval is calibrated.
+- **Pseudo-experiments, fluctuated templates** (the templates varied within the statistics of the MC sample, one common
+  factor per bin for all Gamma, as ATLAS did for the template statistical uncertainty): the fitted width spreads by
+  0.08 / 0.12 / 0.19 / 0.29 / 0.33 GeV (`mlb`, at 0.7 / 1.0 / 1.33 / 2.0 / 3.0 GeV), that is **about 8 times the
+  statistical error of the data**. With 45,000 effective MC events (22,600 for `mlb_btagged`) the template statistics
+  dominate the uncertainty in this sample, which is why the fit is to be run with the full dataset.
+- **A small bias** shows up when the templates are fluctuated: at 1.33 GeV the mean fitted width is +0.023 GeV above the true
+  one (3 x 500 toys, +-0.005), about a tenth of the template spread, and +0.018 GeV when the data are fluctuated as
+  well. A 200-toy run had hidden it. A second-order effect of the template fluctuations is the natural explanation (not
+  verified); it should shrink with the MC statistics, so it is to be rechecked with the full dataset.
+
+Not in 3a: backgrounds, data, several regions, nuisance parameters. That is 3b (see TOP_WIDTH_PLAN.md).
 
 ## Open issues
 

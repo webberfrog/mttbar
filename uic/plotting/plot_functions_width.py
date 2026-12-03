@@ -151,6 +151,8 @@ def plot_width_templates(
     signal_process: str | tuple = "tt_sl",
     relativistic: bool | str = True,
     yscale: str | None = None,
+    errors: bool | str = True,
+    ratio_range: tuple | None = None,
     **kwargs,
 ) -> tuple:
     """
@@ -161,6 +163,10 @@ def plot_width_templates(
 
     Widths are set via `--general-settings "gammas=0.7;1.0;2.0;3.0"`, the Breit-Wigner form with
     `--general-settings "relativistic=False"`.
+
+    Two options for the look of the figure: `errors=False` removes the MC statistical error bars of the templates (in
+    the main panel and in the ratio), and `ratio_range=0.95;1.05` sets the range of the ratio panel (default 0.3 to
+    1.7). With both, the figure looks like Figure 4 of the ATLAS paper (EPJC 78 (2018) 129).
 
     Exemplary task call:
 
@@ -177,7 +183,12 @@ def plot_width_templates(
     mass, width_0 = float(settings.gen_top_mass), float(settings.gen_top_width)
     if isinstance(relativistic, str):
         relativistic = relativistic.lower() not in ("false", "0", "no")
+    if isinstance(errors, str):
+        errors = errors.lower() not in ("false", "0", "no")
     gammas = _parse_gammas(gammas, width_0)
+
+    # `yerr=None` makes the plot function compute the MC statistical error bars, `False` removes them
+    template_yerr = None if errors else False
 
     hists = remove_residual_axis(hists, "shift")
     h_data, h_signal, h_background = _split_hists(hists, config_inst, signal_process)
@@ -199,16 +210,17 @@ def plot_width_templates(
     plot_config = OrderedDict()
     for gamma, color in zip(gammas, colors):
         is_nominal = gamma == nominal
-        line_style = {"color": "black" if is_nominal else color, "linestyle": "-" if is_nominal else (0, (1, 1))} # linestyle = (0, (1, 1)) means densely dotted
+        # (0, (1, 1)) is a densely dotted line
+        line_style = {"color": "black" if is_nominal else color, "linestyle": "-" if is_nominal else (0, (1, 1))}
         plot_config[f"template_g{gamma:g}"] = {
             "method": "draw_hist",
             "hist": templates[gamma],
             "kwargs": {
                 "label": rf"$\Gamma_t = {gamma:g}$ GeV" + (" (nominal)" if is_nominal else ""),
-                "yerr": None,
+                "yerr": template_yerr,
                 **line_style,
             },
-            "ratio_kwargs": {"norm": nominal_values, "yerr": None, **line_style},
+            "ratio_kwargs": {"norm": nominal_values, "yerr": template_yerr, **line_style},
         }
 
     if h_data is not None:
@@ -222,6 +234,8 @@ def plot_width_templates(
     default_style_config = prepare_style_config(config_inst, category_inst, reco_var, yscale=yscale)
     default_style_config["ax_cfg"]["ylabel"] = "Events / bin"
     default_style_config["rax_cfg"]["ylabel"] = r"$\Gamma_t\ /\ \Gamma_t^{nom}$"
+    if ratio_range:
+        default_style_config["rax_cfg"]["ylim"] = tuple(float(x) for x in law.util.make_tuple(ratio_range))
     default_style_config["legend_cfg"]["ncols"] = 1
     # two short lines: a long single line widens the legend and runs over the category label at the top left
     default_style_config["legend_cfg"]["title"] = (
